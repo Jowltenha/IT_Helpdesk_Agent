@@ -1,0 +1,34 @@
+{
+  "_descricao": "Dado ESTRUTURADO simulado: contas do Active Directory consultadas pelo Agente 1 (lookup_user_account, somente leitura).",
+  "accounts": {
+    "joao.silva@empresa.com": {
+      "name": "Joao Silva",
+      "role": "Analista Financeiro",
+      "groups": [
+        "Financeiro",
+        "Folha_Pagamento_Leitura",
+        "VPN_Users"
+      ],
+      "account_locked": false
+    },
+    "maria.souza@empresa.com": {
+      "name": "Maria Souza",
+      "role": "Coordenadora de RH",
+      "groups": [
+        "RH_Gestao",
+        "Folha_Pagamento_Admin",
+        "VPN_Users"
+      ],
+      "account_locked": true
+    },
+    "carlos.lima@empresa.com": {
+      "name": "Carlos Lima",
+      "role": "Analista de Logistica",
+      "groups": [
+        "Logistica",
+        "ERP_Usuarios"
+      ],
+      "account_locked": false
+    }
+  }
+}

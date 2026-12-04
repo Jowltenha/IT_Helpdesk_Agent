@@ -16,7 +16,7 @@
 | Recusa explícita | Entrada inválida não lança exceção: retorna `status` `BLOCKED` ou `FAILED` com `message`, e a recusa também é auditada. |
 | Hook `PostToolUse` | Todo retorno ganha `compliance_hash` (`SEC-` + 16 hex do SHA-256), `verified_by_hook: true` e `hook_processed_at`, e gera uma linha em `hooks/security_audit.log`. |
 | Formato | Todas retornam **string JSON** (compatível com `@function_tool`). O runner converte para `RemediationAction`. |
-| Dados | AD e ITSM **simulados** em memória (`MOCK_AD_ACCOUNTS`, `MOCK_ITSM_TICKETS`). `reset_mock_state()` restaura o estado nos testes. |
+| Dados | AD **simulado**: estado inicial em `agent2/data/active_directory.json`, carregado em memória (`MOCK_AD_ACCOUNTS`). Desbloqueios alteram só a memória. ITSM em memória (`MOCK_ITSM_TICKETS`). `reset_mock_state()` recarrega o arquivo nos testes. |
 
 ---
 

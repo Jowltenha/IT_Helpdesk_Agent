@@ -152,3 +152,10 @@ def test_api_idempotent_by_ticket_id():
     r1 = client.post("/run", json=payload, headers=hdr).json()
     r2 = client.post("/run", json=payload, headers=hdr).json()
     assert r1["task_id"] == r2["task_id"]
+
+
+def test_ad_state_loaded_from_json_file():
+    """Dado ESTRUTURADO: o estado inicial do AD do Agente 2 vem de agent2/data/active_directory.json."""
+    from agent2.tools import MOCK_AD_ACCOUNTS
+    assert MOCK_AD_ACCOUNTS["maria.souza@empresa.com"]["account_locked"] is True
+    assert set(MOCK_AD_ACCOUNTS) == {"maria.souza@empresa.com", "joao.silva@empresa.com", "carlos.lima@empresa.com"}

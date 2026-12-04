@@ -221,7 +221,8 @@
         "orderBy": true,
         "orderByColumn": "createdAt",
         "orderByDirection": "DESC"
-      }
+      },
+      "alwaysOutputData": true
     },
     {
       "id": "9e49384b-9e65-4049-b42e-a2710efe8270",

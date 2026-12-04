@@ -23,6 +23,7 @@ TP5 — refinamentos baseados nos testes:
     vetorial do RAG (fonte única KB-101..KB-104), com limiar de similaridade.
 """
 import json
+import os
 import unicodedata
 from typing import Any, Dict, Optional
 
@@ -43,63 +44,22 @@ except ImportError:  # permite usar as tools (ex.: no MCP) sem o SDK instalado
     HAS_AGENTS_SDK = False
 
 # ---------------------------------------------------------------------------
-# Dados simulados de infraestrutura (o ambiente acadêmico não tem AD/monitoria reais)
+# DADO ESTRUTURADO simulado (o ambiente acadêmico não tem AD/monitoria reais).
+# Fica em arquivos JSON em agent1/data/, carregados uma vez ao iniciar o processo.
 # ---------------------------------------------------------------------------
-MOCK_SYSTEM_STATUS: Dict[str, Dict[str, Any]] = {
-    "vpn": {
-        "service_name": "VPN Corporativa",
-        "status": "Degradado",
-        "message": "Oscilacao no gateway principal (OpenVPN). Recomendado utilizar gateway secundario BR-SA-02.",
-        "last_updated": "2026-10-02 10:30:00",
-    },
-    "folha": {
-        "service_name": "Sistema de Folha de Pagamento",
-        "status": "Operational",
-        "message": "Todos os servicos operando normalmente. Sem instabilidades registradas.",
-        "last_updated": "2026-10-02 11:00:00",
-    },
-    "email": {
-        "service_name": "E-mail Corporativo (Exchange/Office 365)",
-        "status": "Operational",
-        "message": "Servicos de e-mail e calendario sincronizados.",
-        "last_updated": "2026-10-02 09:15:00",
-    },
-    "erp": {
-        "service_name": "ERP SAP Corporativo",
-        "status": "Manutencao",
-        "message": "Janela de manutencao programada para atualizacao de patches ate 14h.",
-        "last_updated": "2026-10-02 08:00:00",
-    },
-}
+DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
+
+def _load_json(name: str) -> Dict[str, Any]:
+    with open(os.path.join(DATA_DIR, name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+_STATUS_DATA = _load_json("system_status.json")
+MOCK_SYSTEM_STATUS: Dict[str, Dict[str, Any]] = _STATUS_DATA["services"]
 # Nomes alternativos que o modelo e os usuários usam para os serviços monitorados
-SERVICE_ALIASES: Dict[str, str] = {
-    "vpn": "vpn", "openvpn": "vpn", "gateway": "vpn", "acesso remoto": "vpn",
-    "folha": "folha", "folha de pagamento": "folha", "payroll": "folha", "rh": "folha",
-    "email": "email", "e-mail": "email", "outlook": "email", "exchange": "email", "office 365": "email", "office365": "email",
-    "erp": "erp", "sap": "erp", "erp sap": "erp",
-}
-
-MOCK_USER_ACCOUNTS: Dict[str, Dict[str, Any]] = {
-    "joao.silva@empresa.com": {
-        "name": "Joao Silva",
-        "role": "Analista Financeiro",
-        "groups": ["Financeiro", "Folha_Pagamento_Leitura", "VPN_Users"],
-        "account_locked": False,
-    },
-    "maria.souza@empresa.com": {
-        "name": "Maria Souza",
-        "role": "Coordenadora de RH",
-        "groups": ["RH_Gestao", "Folha_Pagamento_Admin", "VPN_Users"],
-        "account_locked": True,
-    },
-    "carlos.lima@empresa.com": {
-        "name": "Carlos Lima",
-        "role": "Analista de Logistica",
-        "groups": ["Logistica", "ERP_Usuarios"],
-        "account_locked": False,
-    },
-}
+SERVICE_ALIASES: Dict[str, str] = _STATUS_DATA["aliases"]
+MOCK_USER_ACCOUNTS: Dict[str, Dict[str, Any]] = _load_json("active_directory.json")["accounts"]
 
 
 def _fold(text: str) -> str:

@@ -1,0 +1,23 @@
+{
+  "_descricao": "Dado ESTRUTURADO simulado: estado inicial do Active Directory usado pelo Agente 2 (unlock_user_account). Carregado na memoria ao iniciar; alteracoes nao sao gravadas de volta no arquivo.",
+  "accounts": {
+    "maria.souza@empresa.com": {
+      "name": "Maria Souza",
+      "account_locked": true,
+      "failed_attempts": 5,
+      "last_locked_time": "2026-10-19 13:45:00"
+    },
+    "joao.silva@empresa.com": {
+      "name": "Joao Silva",
+      "account_locked": false,
+      "failed_attempts": 0,
+      "last_locked_time": null
+    },
+    "carlos.lima@empresa.com": {
+      "name": "Carlos Lima",
+      "account_locked": false,
+      "failed_attempts": 0,
+      "last_locked_time": null
+    }
+  }
+}

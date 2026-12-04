@@ -51,6 +51,8 @@ IT_Helpdesk_Agent/
 │   ├── tools.py                    # Ferramentas (@function_tool) com interceptação de Hook
 │   ├── memory.py                   # SQLiteSession oficial do SDK (agent1_sessions.db)
 │   ├── rag.py                      # VectorEmbeddingRAG (Vetores Densos de Embeddings + Cosseno)
+│   ├── kb/                         # DADO NÃO ESTRUTURADO: artigos KB-101..104 em Markdown
+│   ├── data/                       # DADO ESTRUTURADO: active_directory.json, system_status.json
 │   ├── security.py                 # Autenticação X-API-Key (TP5)
 │   ├── mcp/server.py               # Servidor MCP FastMCP + schemas Pydantic (#Req 6, TP5)
 │   ├── mcp/client_demo.py          # Prova de integração MCP (cliente + Agents SDK)
@@ -73,6 +75,7 @@ IT_Helpdesk_Agent/
 │   ├── runner.py                   # RemediationAgentRunner assíncrono com gravação real de logs
 │   ├── models.py                   # Pydantic v2: RemediationRequest, RemediationResponse
 │   ├── tools.py                    # Ferramentas: unlock_user_account, vpn_failover, dispatch_sla
+│   ├── data/active_directory.json  # DADO ESTRUTURADO: estado inicial do AD
 │   ├── settings.json               # Governança formal: políticas allow, deny, ask
 │   ├── SKILL.md                    # Skill reutilizável: sla-incident-dispatch
 │   ├── hooks/                      # Hooks de segurança e compliance
@@ -131,9 +134,12 @@ IT_Helpdesk_Agent/
 
 ## 🚀 Como Executar o Sistema Completo
 
+> **Instalação numa máquina nova (ex.: laboratório):** siga o [**INSTALACAO.md**](INSTALACAO.md), que cobre o proxy 9Router, o `.env`, o n8n no Docker (Data Tables, credenciais e importação dos workflows) e a verificação final. Dependências: [`requirements.txt`](requirements.txt).
+
 ### 1. Ativar o Ambiente Virtual
 ```bash
-source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 ### 2. Iniciar o Agente 1 (Triagem N1 - Porta 8001)

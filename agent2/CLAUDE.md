@@ -25,6 +25,7 @@ agent2/
 ├── runner.py         # plan_actions() + execução das tools + _summarize() (LLM redator) + execution_log.jsonl (append-only)
 ├── models.py         # RemediationRequest estrito (Literal, e-mail corporativo), RemediationAction, RemediationResponse
 ├── tools.py          # unlock_user_account, configure_vpn_failover_route, dispatch_sla_incident (+ SLA_MATRIX_MINUTES)
+├── data/active_directory.json   # DADO ESTRUTURADO simulado: estado inicial do AD (carregado em memória)
 ├── security.py       # require_api_key (AGENT2_API_TOKEN)
 ├── hooks/post_tool_auditor.py   # PostToolUse: compliance_hash + hooks/security_audit.log
 ├── test_agent2_unit.py          # 26 testes offline (pytest)

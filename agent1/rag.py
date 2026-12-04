@@ -19,6 +19,8 @@ TP5 — o que mudou e por quê:
     office", "esqueci a senha"), que entram no texto indexado — a busca segue 100% vetorial.
   * A base de conhecimento passou a ser fonte única: a tool `query_troubleshooting_kb`
     consulta este mesmo índice (antes ela tinha artigos fictícios próprios, KB-40301/KB-80802).
+  * Os artigos ficam em arquivos Markdown (`agent1/kb/KB-101.md` ... `KB-104.md`) — o dado
+    não estruturado do sistema — e são carregados por `load_kb_documents()`.
 """
 import math
 import os
@@ -29,36 +31,46 @@ from openai import OpenAI
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
 
-KB_DOCUMENTS: List[Dict[str, Any]] = [
-    {
-        "id": "KB-101",
-        "title": "Resolução de Erros de Permissão 403 e Acesso Negado em Sistemas Web",
-        "category": "Acessos/Senhas",
-        "content": "Para erros 403 no sistema de Folha de Pagamento ou ERP: 1. Confirmar se o usuário possui perfil ativo no AD corporativo. 2. Verificar se o grupo Folha_Pagamento_Admin ou Leitura foi atribuído. 3. Caso a conta esteja bloqueada por tentativas inválidas, acionar N2 para redefinição. 4. Limpeza de cache e cookies no navegador resolve casos de sessão corrompida.",
-        "keywords": "403, acesso negado, permissão, folha de pagamento, ERP, conta bloqueada, Active Directory",
-    },
-    {
-        "id": "KB-102",
-        "title": "Procedimento de Diagnóstico e Correção de VPN Corporativa",
-        "category": "Redes/VPN",
-        "content": "Em caso de falha de conexão ou lentidão na VPN OpenVPN: 1. Verificar o status dos gateways regionais. 2. Se o gateway principal estiver degradado, alternar a rota para o servidor secundário BR-SA-02. 3. Redefinir a pilha de rede TCP/IP com o comando netsh int ip reset. 4. Chamados urgentes devem ser escalados para N2 Infraestrutura.",
-        "keywords": "VPN, conexão caindo, OpenVPN, gateway, home office, acesso remoto, lentidão, failover",
-    },
-    {
-        "id": "KB-103",
-        "title": "Falha de Hardware - Computador Não Liga ou Tela Preta",
-        "category": "Hardware",
-        "content": "Para incidentes de computador sem vídeo ou sem energia: 1. Testar cabo de força e fonte de alimentação. 2. Verificar se há leds acesos no gabinete ou teclado. 3. Este tipo de falha exige intervenção presencial obrigatória por analista de suporte N1/N2 físico.",
-        "keywords": "hardware, tela preta, não liga, fonte, energia, computador, notebook, atendimento presencial",
-    },
-    {
-        "id": "KB-104",
-        "title": "Política de Redefinição de Senha e Desbloqueio de E-mail Corporativo",
-        "category": "Acessos/Senhas",
-        "content": "Para redefinição de senha do Outlook/Office 365: 1. Acessar o portal de autoatendimento pass.empresa.com. 2. Caso o usuário esteja fora da rede interna, a autenticação via MFA é obrigatória. 3. Desbloqueios manuais de conta exigem confirmação de identidade por telefone.",
-        "keywords": "senha, esqueci a senha, e-mail, Outlook, Office 365, desbloqueio, MFA",
-    },
-]
+KB_DIR = os.getenv("KB_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "kb"))
+
+
+def load_kb_documents(kb_dir: str = KB_DIR) -> List[Dict[str, Any]]:
+    """
+    Carrega a Base de Conhecimento (DADO NÃO ESTRUTURADO) a partir de arquivos Markdown.
+
+    Cada artigo é um arquivo `agent1/kb/KB-XXX.md`: um cabeçalho simples entre `---`
+    (id, title, category, keywords) e o procedimento em texto livre no corpo. Para incluir
+    um artigo novo basta criar o arquivo e reiniciar o agente (o índice de embeddings é
+    recalculado na primeira busca). Ordem determinística por nome de arquivo.
+    """
+    documents: List[Dict[str, Any]] = []
+    for name in sorted(os.listdir(kb_dir)):
+        if not name.endswith(".md"):
+            continue
+        with open(os.path.join(kb_dir, name), encoding="utf-8") as f:
+            raw = f.read()
+        meta: Dict[str, str] = {}
+        body = raw
+        if raw.startswith("---"):
+            _, header, body = raw.split("---", 2)
+            for line in header.strip().splitlines():
+                key, _, value = line.partition(":")
+                meta[key.strip()] = value.strip()
+        content = " ".join(line.strip() for line in body.strip().splitlines() if line.strip())
+        documents.append({
+            "id": meta.get("id", name[:-3]),
+            "title": meta.get("title", name[:-3]),
+            "category": meta.get("category", "Outros"),
+            "keywords": meta.get("keywords", ""),
+            "content": content,
+            "source_file": f"agent1/kb/{name}",
+        })
+    if not documents:
+        raise FileNotFoundError(f"Nenhum artigo .md encontrado em {kb_dir}")
+    return documents
+
+
+KB_DOCUMENTS: List[Dict[str, Any]] = load_kb_documents()
 
 
 class RAGUnavailableError(RuntimeError):

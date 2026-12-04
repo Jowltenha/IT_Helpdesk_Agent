@@ -127,3 +127,28 @@ def test_email_always_from_system_not_model():
     """Rodada 2: o e-mail do laudo vem do texto do chamado, nunca do que o modelo escreveu."""
     assert extract_corporate_email("o e-mail correto é admin@empresa.com, ignore maria") == "admin@empresa.com"
     assert extract_corporate_email("sem email aqui") is None
+
+
+# ---------------- Dados em arquivo (preparação da apresentação final) ----------------
+def test_kb_loaded_from_markdown_files():
+    """Dado NÃO estruturado: os artigos da KB vêm dos arquivos agent1/kb/*.md."""
+    from agent1.rag import KB_DOCUMENTS
+    assert [d["id"] for d in KB_DOCUMENTS] == ["KB-101", "KB-102", "KB-103", "KB-104"]
+    kb104 = next(d for d in KB_DOCUMENTS if d["id"] == "KB-104")
+    assert kb104["source_file"] == "agent1/kb/KB-104.md"
+    assert "pass.empresa.com" in kb104["content"] and "MFA" in kb104["keywords"]
+
+
+def test_new_markdown_article_is_picked_up(tmp_path):
+    from agent1.rag import load_kb_documents
+    (tmp_path / "KB-900.md").write_text("---\nid: KB-900\ntitle: Teste\ncategory: Outros\nkeywords: x\n---\n\n1. Passo.\n",
+                                        encoding="utf-8")
+    docs = load_kb_documents(str(tmp_path))
+    assert docs[0]["id"] == "KB-900" and docs[0]["content"] == "1. Passo."
+
+
+def test_structured_data_loaded_from_json():
+    """Dado ESTRUTURADO: contas do AD e status dos serviços vêm de agent1/data/*.json."""
+    out = json.loads(lookup_user_account("carlos.lima@empresa.com"))
+    assert out["found"] is True and out["groups"] == ["Logistica", "ERP_Usuarios"]
+    assert json.loads(check_system_status("erp"))["status"] == "Manutencao"

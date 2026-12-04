@@ -1,0 +1,30 @@
+# Dependências do sistema IT Helpdesk Multi-Agente (TP3–TP5)
+# Agente 1 (agent1/), Agente 2 (agent2/), servidor MCP (agent1/mcp/), chatbot (chatbot/) e testes (tests/).
+# Versões testadas em 04/12/2026 com Python 3.14.4.
+#
+# Instalação:
+#   python3 -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# (O agente legado do TP1/TP2 tem o próprio arquivo: agent/requirements.txt)
+
+# --- LLM e agentes ---
+openai==3.1.0                 # cliente do proxy 9Router (chat e embeddings)
+openai-agents==0.21.0         # OpenAI Agents SDK: Agent, Runner, @function_tool, SQLiteSession, MCPServerStdio
+pydantic==2.13.4              # contratos de entrada e saída (laudos, tools, MCP)
+
+# --- APIs REST dos agentes ---
+fastapi==0.150.0
+uvicorn==0.52.3
+python-dotenv==1.2.3          # lê o .env (chaves, tokens, modelo)
+
+# --- Servidor MCP ---
+mcp==1.30.0                   # FastMCP (@mcp.tool) e cliente MCP
+
+# --- Chatbot (gatilho) ---
+chainlit==2.11.0              # 2.12.0 foi retirado do PyPI; 2.11.0 testado e compatível
+nest-asyncio==1.6.0           # usado por chatbot/run_chainlit.py (correção para Python 3.14)
+httpx==0.28.1                 # chamadas do chatbot ao n8n e dos testes
+
+# --- Testes ---
+pytest==9.1.1

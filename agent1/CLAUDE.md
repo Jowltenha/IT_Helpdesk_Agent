@@ -24,6 +24,8 @@ agent1/
 ├── models.py              # Pydantic v2: RunRequest, HelpdeskResponse (Literal), SystemStatus, UserAccountResult, KBSearchResult
 ├── tools.py               # *_impl() → modelos Pydantic; wrappers @function_tool → JSON
 ├── rag.py                 # VectorEmbeddingRAG: gemini-embedding-001 (1536d) + cosseno + limiar 0.62; get_shared_rag()
+├── kb/KB-101..104.md       # DADO NÃO ESTRUTURADO: artigos da Base de Conhecimento (Markdown), lidos por load_kb_documents()
+├── data/*.json            # DADO ESTRUTURADO simulado: active_directory.json e system_status.json
 ├── memory.py              # wrapper da SQLiteSession oficial (agent1_sessions.db)
 ├── security.py            # require_api_key (AGENT1_API_TOKEN)
 ├── mcp/server.py          # FastMCP @mcp.tool() — mesmas tools, schemas Pydantic de entrada/saída
@@ -41,7 +43,7 @@ agent1/
 2. **Uma implementação, duas portas.** `@function_tool` e `@mcp.tool()` chamam a mesma `*_impl()`. Não duplique lógica no `mcp/server.py`.
 3. **Campos categóricos são `Literal`** e normalizam acento e caixa (`Média`→`Media`). Não volte para `str` livre.
 4. **O sistema é a fonte da verdade** para `tools_invoked` (vem de `ToolCallItem`), `user_email` (normalizado) e `security_flags`. O modelo deixa esses campos vazios.
-5. **RAG:** a KB fica em `KB_DOCUMENTS`, fonte única usada pelo contexto e pela tool. Se mudar o modelo de embeddings ou os documentos, rode `python tests/calibrate_rag.py` e ajuste `RAG_MIN_SIMILARITY` antes de commitar.
+5. **RAG:** a KB fica em `agent1/kb/*.md` (carregada em `KB_DOCUMENTS`), fonte única usada pelo contexto e pela tool. Para um artigo novo, crie `KB-1xx.md` com o mesmo cabeçalho. Se mudar o modelo de embeddings ou os documentos, rode `python tests/calibrate_rag.py` e ajuste `RAG_MIN_SIMILARITY` antes de commitar.
 6. **Imports:** sempre `from agent1.x import y`, executando a partir da raiz do repo. A pasta `agent1/mcp/` sombrearia a biblioteca `mcp` se `agent1/` estivesse no `sys.path`.
 7. **Segredos** vêm do `.env` da raiz (`OPENAI_API_KEY`, `AGENT1_API_TOKEN`). Nunca leia nem imprima o `.env`.
 

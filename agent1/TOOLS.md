@@ -16,7 +16,7 @@
 | Hook `PreToolUse` | Toda chamada passa por `pre_tool_use_hook()` antes de executar. Ele valida, sanitiza e grava `hooks/hook_audit.log` (JSON Lines com `timestamp`, `tool_name`, `arguments`, `allowed`, `reason`). |
 | Negação explícita | Se o hook negar, a ferramenta **não lança exceção**: devolve `status="NEGADO_PELO_HOOK"` e o motivo, e o modelo decide o próximo passo. |
 | Implementação única | `*_impl()` retorna o modelo Pydantic. O wrapper `@function_tool` serializa com `model_dump_json()`, e o MCP devolve o modelo como `structuredContent`. |
-| Dados | Monitoria e AD são **simulados** (dicionários em `tools.py`), porque o ambiente acadêmico não tem AD real. A KB usa **embeddings reais**. |
+| Dados | **Estruturados** (simulados, porque o ambiente acadêmico não tem AD real): `agent1/data/active_directory.json` e `agent1/data/system_status.json`. **Não estruturados**: artigos em Markdown `agent1/kb/KB-101..104.md`, indexados com **embeddings reais**. |
 
 ---
 

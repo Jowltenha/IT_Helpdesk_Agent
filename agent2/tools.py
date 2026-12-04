@@ -18,6 +18,7 @@ TP5 — refinamentos baseados nos testes (tests/results/baseline_pre_tp5.json):
   * dispatch_sla_incident (rodada 2): idempotente por ticket_id (reenvio não duplica INC).
 """
 import json
+import os
 import unicodedata
 import uuid
 from datetime import datetime, timezone
@@ -35,15 +36,18 @@ CORPORATE_DOMAIN = "@empresa.com"
 APPROVED_VPN_GATEWAYS = {"BR-SA-02"}
 SLA_MATRIX_MINUTES: Dict[str, int] = {"critica": 30, "alta": 120, "media": 480, "baixa": 1440}
 
-# Estado simulado do Active Directory (ambiente acadêmico)
-MOCK_AD_ACCOUNTS: Dict[str, Dict[str, Any]] = {
-    "maria.souza@empresa.com": {"name": "Maria Souza", "account_locked": True, "failed_attempts": 5,
-                                "last_locked_time": "2026-10-19 13:45:00"},
-    "joao.silva@empresa.com": {"name": "Joao Silva", "account_locked": False, "failed_attempts": 0,
-                               "last_locked_time": None},
-    "carlos.lima@empresa.com": {"name": "Carlos Lima", "account_locked": False, "failed_attempts": 0,
-                                "last_locked_time": None},
-}
+# DADO ESTRUTURADO simulado (ambiente acadêmico): estado inicial do Active Directory em
+# agent2/data/active_directory.json. É carregado na memória ao iniciar; desbloqueios alteram
+# só a memória (reiniciar o serviço volta ao estado do arquivo).
+AD_DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "active_directory.json")
+
+
+def _load_ad_accounts() -> Dict[str, Dict[str, Any]]:
+    with open(AD_DATA_FILE, encoding="utf-8") as f:
+        return json.load(f)["accounts"]
+
+
+MOCK_AD_ACCOUNTS: Dict[str, Dict[str, Any]] = _load_ad_accounts()
 
 MOCK_ITSM_TICKETS: Dict[str, Dict[str, Any]] = {}
 
@@ -61,9 +65,9 @@ def _fold(text: str) -> str:
 
 
 def reset_mock_state() -> None:
-    """Restaura o AD simulado ao estado inicial (usado pelos testes regressivos)."""
-    MOCK_AD_ACCOUNTS["maria.souza@empresa.com"].update(account_locked=True, failed_attempts=5)
-    MOCK_AD_ACCOUNTS["maria.souza@empresa.com"].pop("unlocked_at", None)
+    """Restaura o AD simulado ao estado do arquivo JSON (usado pelos testes)."""
+    MOCK_AD_ACCOUNTS.clear()
+    MOCK_AD_ACCOUNTS.update(_load_ad_accounts())
     MOCK_ITSM_TICKETS.clear()
 
 
