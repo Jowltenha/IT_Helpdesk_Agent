@@ -14,6 +14,18 @@ Este repositório contém a implementação do **Sistema de Agentes Inteligentes
 
 ---
 
+## 🎥 Vídeos e relatórios de cada TP
+
+| TP | Entrega | Vídeo | Documento principal |
+| :-: | :--- | :--- | :--- |
+| **TP1** | Componente funcional inicial (agente de triagem com saída Pydantic) | [youtu.be/OoO9e0G7Xfc](https://youtu.be/OoO9e0G7Xfc) | [`spec/especificacao_projeto.md`](spec/especificacao_projeto.md) · [`prompts/prompt_helpdesk.md`](prompts/prompt_helpdesk.md) |
+| **TP2** | Protótipo completo (ferramentas, RAG, memória, prompt chaining, avaliação A/B) | [youtu.be/qQNr5Xv4llI](https://youtu.be/qQNr5Xv4llI) | [`relatorios/RELATORIO_TECNICO.md`](relatorios/RELATORIO_TECNICO.md) |
+| **TP3** | Dois agentes desacoplados com API REST assíncrona | [youtu.be/OstUiLyFwWU](https://youtu.be/OstUiLyFwWU) | [`relatorios/RELATORIO_TECNICO_TP3.md`](relatorios/RELATORIO_TECNICO_TP3.md) |
+| **TP4** | Orquestração assíncrona no n8n, Supervisor, hooks, skills e subagentes | [youtu.be/Ns615Y2H_-U](https://youtu.be/Ns615Y2H_-U) | [`relatorios/RELATORIO_TECNICO_TP4.md`](relatorios/RELATORIO_TECNICO_TP4.md) |
+| **TP5** | MCP, error handling, testes regressivos e contratos por agente | [youtu.be/un4vYjEExnM](https://youtu.be/un4vYjEExnM) | [`relatorios/RELATORIO_TECNICO_TP5.md`](relatorios/RELATORIO_TECNICO_TP5.md) |
+
+---
+
 ## 🏛️ Matriz dos 9 Componentes da Arquitetura (Slide 8)
 
 | #Req | Componente do Sistema | Implementação no Projeto | Responsabilidade Técnica |

@@ -40,6 +40,8 @@ C:*
 
 # Roteiro pessoal de gravação do vídeo (material de apoio, não faz parte da entrega)
 relatorios/ROTEIRO_VIDEO_*.md
+# Guia pessoal de estudo para a apresentação (material de apoio)
+relatorios/GUIA_ESTUDO_*.md
 
 # Arquivos gerados automaticamente pelo Chainlit ao iniciar
 .chainlit/

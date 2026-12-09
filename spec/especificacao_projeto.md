@@ -1,4 +1,8 @@
+> 🔗 **Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent
+
 # Especificação Técnica do Sistema e Arquitetura de Agentes (Slide 8)
+
+> 🎥 **Vídeo do TP1:** https://youtu.be/OoO9e0G7Xfc
 
 > **Documento de Alinhamento Arquitetural e Atendimento Integral à Rubrica 12**  
 > **Disciplina:** Engenharia de Prompts e Agentes de IA  

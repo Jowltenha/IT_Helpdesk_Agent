@@ -1,4 +1,8 @@
+> 🔗 **Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent
+
 # Documentação dos Prompts e Anatomia do Sistema
+
+> 🎥 **Vídeo do TP1:** https://youtu.be/OoO9e0G7Xfc
 
 ## 1. Anatomia do Prompt (`SYSTEM_INSTRUCTION`)
 

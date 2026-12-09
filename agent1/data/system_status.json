@@ -1,5 +1,5 @@
 {
-  "_descricao": "Dado ESTRUTURADO simulado: status operacional dos servicos monitorados (fonte do check_system_status).",
+  "_descricao": "Dado simulado: status operacional dos servicos monitorados (fonte do check_system_status).",
   "services": {
     "vpn": {
       "service_name": "VPN Corporativa",

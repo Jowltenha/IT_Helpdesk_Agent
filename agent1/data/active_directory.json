@@ -1,5 +1,5 @@
 {
-  "_descricao": "Dado ESTRUTURADO simulado: contas do Active Directory consultadas pelo Agente 1 (lookup_user_account, somente leitura).",
+  "_descricao": "Dado simulado: contas do Active Directory consultadas pelo Agente 1 (lookup_user_account, somente leitura).",
   "accounts": {
     "joao.silva@empresa.com": {
       "name": "Joao Silva",

@@ -20,6 +20,7 @@ aliases:
 ---
 
 > 🔗 **Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent
+> 🎥 **Vídeo do TP4:** https://youtu.be/Ns615Y2H_-U
 
 # 📋 Relatório Técnico TP4: Orquestração no n8n, Governança Formal, Skills e Subagentes
 

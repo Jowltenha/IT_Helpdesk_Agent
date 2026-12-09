@@ -6,6 +6,7 @@
 **Aluno:** João Pedro Barboza
 **Projeto:** Sistema de Agentes Inteligentes de Suporte de TI Corporativo (N1 / N2)
 **Repositório:** https://github.com/Jowltenha/IT_Helpdesk_Agent
+**Vídeo:** https://youtu.be/Ns615Y2H_-U
 **Data:** Novembro de 2026 (versão revisada após a correção do professor)
 
 ---
@@ -255,6 +256,6 @@ curl "http://localhost:5678/webhook/helpdesk-status?ticket_id=TCK-..."
 
 O roteiro detalhado (o que mostrar e o que falar em cada minuto) é entregue à parte, junto com este relatório.
 
-**Link do vídeo:** _([Tp4 - IT HELPDESK](https://youtu.be/Ns615Y2H_-U))_
+**Link do vídeo:** https://youtu.be/Ns615Y2H_-U
 
 ---

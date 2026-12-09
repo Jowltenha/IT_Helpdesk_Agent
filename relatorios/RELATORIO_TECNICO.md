@@ -4,7 +4,8 @@
 
 **Projeto de Bloco:** Agentes Inteligentes  
 **Autor / Aluno:** João Pedro Barboza  
-**Repositório GitHub:** `IT_Helpdesk_Agent`  
+**Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent  
+**Vídeo do TP2:** https://youtu.be/qQNr5Xv4llI  
 **Data:** Outubro de 2026  
 
 ---
@@ -221,6 +222,8 @@ python evaluation/evaluate.py
 ---
 
 ## 10. Instruções para Gravação do Vídeo e Submissão
+
+**Vídeo gravado e publicado:** https://youtu.be/qQNr5Xv4llI
 
 ### 🎥 Roteiro Recomendado para o Vídeo de 5 Minutos:
 1. **0:00 - 0:45 (Introdução):** Apresente-se (João Pedro Barboza), mencione o TP2 e apresente os 9 componentes da arquitetura.
