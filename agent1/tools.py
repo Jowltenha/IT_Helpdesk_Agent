@@ -128,7 +128,9 @@ def query_troubleshooting_kb_impl(query: str, top_k: int = 2) -> KBSearchResult:
     except RAGUnavailableError as exc:
         return KBSearchResult(query=clean_query, status="KB_INDISPONIVEL", min_similarity=rag.min_similarity, message=str(exc))
     articles = [
-        KnowledgeArticle(article_id=d["id"], title=d["title"], category=d["category"], solution=d["content"], relevance_score=s)
+        KnowledgeArticle(article_id=d["id"], title=d["title"], section=d["section"], chunk_id=d["chunk_id"],
+                         category=d["category"], solution=d["content"], source_file=d["source_file"],
+                         relevance_score=s)
         for d, s in results
     ]
     return KBSearchResult(

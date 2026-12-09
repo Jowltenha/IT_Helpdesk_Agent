@@ -79,5 +79,5 @@ Ele devolve um relatório auditável (`RemediationResponse`) com cada ação, se
 - **Skill:** [`SKILL.md`](SKILL.md) (`sla-incident-dispatch`).
 - **Subagente:** [`subagents/sla_auditor.md`](subagents/sla_auditor.md) (`sla-compliance-auditor`).
 - **Testes:**
-  - `python -m pytest agent2/test_agent2_unit.py` (26 casos, sem LLM);
+  - `python -m pytest agent2/test_agent2_unit.py` (27 casos, sem LLM);
   - `python agent2/test_agent2_api.py`.

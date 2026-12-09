@@ -9,6 +9,7 @@ mantendo o session_id persistente para a SQLiteSession e acionando o Webhook do 
 import os
 import sys
 import json
+import re
 import uuid
 import asyncio
 from datetime import datetime, timezone
@@ -263,6 +264,147 @@ def ticket_audit_trail(ticket_id: str, created_at: str, completed_at: str = "") 
     )
 
 
+def _human_deadline(minutes) -> str:
+    """120 -> 'até 2 horas'; 1440 -> 'até 1 dia'; 30 -> 'até 30 minutos'."""
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return str(minutes)
+    if minutes < 60:
+        return f"até {minutes} minutos"
+    if minutes < 1440:
+        hours = minutes // 60
+        return f"até {hours} hora{'s' if hours > 1 else ''}"
+    days = minutes // 1440
+    return f"até {days} dia{'s' if days > 1 else ''}"
+
+
+_KB_ID = re.compile(r"\bKB-\d{3}\b")
+
+
+def _kb_ids_from_triage(triage: dict) -> list:
+    """IDs dos documentos da Base de Conhecimento citados no laudo (para 'ver procedimento completo')."""
+    text = " ".join([triage.get("recommended_action", "")] + list(triage.get("reasoning_steps", [])))
+    ids = []
+    for kb_id in _KB_ID.findall(text):
+        if kb_id not in ids:
+            ids.append(kb_id)
+    return ids
+
+
+async def _kb_ids_used(task_id, triage: dict) -> list:
+    """
+    Documentos da Base de Conhecimento realmente usados nesta triagem: os trechos que o RAG
+    entregou ao agente (trace) e os que a ferramenta query_troubleshooting_kb devolveu.
+    Se o trace não estiver disponível, usa os IDs citados no texto do laudo.
+    """
+    ids = []
+    if task_id:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.get(f"{AGENT1_API_URL}/trace/{task_id}", headers=AGENT1_HEADERS)
+            if resp.status_code == 200:
+                tr = resp.json().get("trace") or {}
+                for r in (tr.get("2_rag_context") or {}).get("returned", []):
+                    ids.append(r["chunk_id"].split("#")[0])
+                for st in tr.get("3_agent_steps", []):
+                    res = st.get("result") if st.get("type") == "tool_result" else None
+                    if isinstance(res, dict):
+                        ids += [a["article_id"] for a in res.get("articles", [])]
+        except Exception:  # noqa: BLE001 - botão opcional; cai para os IDs do texto
+            pass
+    ids += _kb_ids_from_triage(triage)
+    return list(dict.fromkeys(ids))
+
+
+def technical_details_md(tech: dict) -> str:
+    """Laudo técnico completo (o que antes aparecia direto na resposta)."""
+    t = tech.get("triage") or {}
+    p = tech.get("pipeline") or {}
+    rem = p.get("remediation_n2") or {}
+    sla = p.get("subworkflow_sla") or {}
+    sup = p.get("supervisor_decision") or {}
+    steps = "\n".join(f"{i}. {s}" for i, s in enumerate(t.get("reasoning_steps", []), 1)) or "-"
+    tools = ", ".join(f"`{x}`" for x in t.get("tools_invoked", [])) or "nenhuma"
+    flags = ", ".join(f"`{x}`" for x in t.get("security_flags", [])) or "nenhum"
+    if rem.get("skipped"):
+        rem_line = "Não acionado (decisão do Supervisor)"
+    elif rem:
+        acts = ", ".join(f"`{a['action_name']}: {a['status']}`" for a in rem.get("actions_executed", []))
+        rem_line = f"`{rem.get('status')}` — {acts}<br>{rem.get('resolution_summary', '')}"
+    else:
+        rem_line = "-"
+    return (
+        f"### 🔧 Detalhes técnicos — `{tech.get('ticket_id') or tech.get('task_id')}`\n\n"
+        f"*Origem: {tech.get('source')} · sessão `{tech.get('session_id')}`*\n\n"
+        "| Campo | Valor |\n| :--- | :--- |\n"
+        f"| Resumo | {t.get('ticket_summary', '-')} |\n"
+        f"| Categoria / Severidade | `{t.get('category')}` / `{t.get('severity')}` |\n"
+        f"| Precisa de humano | {'Sim' if t.get('requires_human_escalation') else 'Não'} |\n"
+        f"| Confiança | `{(t.get('confidence_score') or 0) * 100:.0f}%` |\n"
+        f"| E-mail identificado | `{t.get('user_email')}` |\n"
+        f"| Alertas de segurança | {flags} |\n"
+        f"| Ferramentas usadas | {tools} |\n"
+        f"| Supervisor (n8n) | `{sup.get('target_action', '-')}` — {sup.get('audit_comment', '-')} |\n"
+        f"| Agente 2 | {rem_line} |\n"
+        f"| SLA | `{sla.get('sla_target_minutes', '-')} min` — {sla.get('assigned_team', '-')} |\n\n"
+        f"**Ação recomendada (para a equipe de TI):**\n{t.get('recommended_action', '-')}\n\n"
+        f"**Raciocínio (4 etapas):**\n{steps}"
+    )
+
+
+async def fetch_trace_md(task_id: str) -> str:
+    """Busca o trace da execução no Agente 1 (GET /trace/{task_id}) e o formata como linha do tempo."""
+    if not task_id:
+        return "⚠️ Este chamado não tem o identificador da execução do Agente 1."
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(f"{AGENT1_API_URL}/trace/{task_id}", headers=AGENT1_HEADERS)
+    if resp.status_code != 200:
+        return f"⚠️ Trace não encontrado para `{task_id}` (HTTP {resp.status_code})."
+    entry = resp.json()
+    tr = entry.get("trace") or {}
+    lines = [f"### 🧭 Como cheguei nesta resposta — execução `{task_id}`",
+             f"*{entry.get('duration_seconds')} s · modelo `{entry.get('agent_model')}` · prompt `{entry.get('prompt_version')}`*\n"]
+    g = (tr.get("1_guardrail") or {}).get("prompt_injection_patterns") or []
+    lines.append(f"**1. Guardrail de segurança:** {', '.join(g) if g else 'nenhuma tentativa de manipulação detectada'}")
+    rag = tr.get("2_rag_context") or {}
+    used = [f"`{r['chunk_id']}` ({r['section']}, {r['score']:.2f})" for r in rag.get("returned", [])]
+    lines.append(f"**2. Busca na Base de Conhecimento** ({rag.get('indexed_chunks', '?')} trechos indexados, limiar "
+                 f"{rag.get('min_similarity')}): {', '.join(used) if used else 'nenhum trecho relevante'}")
+    lines.append("\n**3. Ferramentas chamadas pelo agente:**\n\n| Tempo | Ferramenta | Argumentos | Resultado |\n| :-- | :-- | :-- | :-- |")
+    results = {s.get("call_id"): s for s in tr.get("3_agent_steps", []) if s.get("type") == "tool_result"}
+    for s in tr.get("3_agent_steps", []):
+        if s.get("type") != "tool_call":
+            continue
+        res = (results.get(s.get("call_id")) or {}).get("result")
+        if isinstance(res, dict):
+            res_short = res.get("status", "")
+            if res.get("account_locked") is not None:
+                res_short += f" · account_locked={res['account_locked']}"
+            if res.get("articles"):
+                res_short += " · " + ", ".join(f"{a['article_id']} §{a.get('section', '')[:20]}" for a in res["articles"])
+        else:
+            res_short = str(res)[:60]
+        lines.append(f"| {s.get('t_ms')} ms | `{s['tool']}` | `{json.dumps(s.get('arguments'), ensure_ascii=False)[:60]}` | {res_short} |")
+    so = tr.get("4_structured_output") or {}
+    val = "; ".join(a.get("pydantic_validation", "") for a in so.get("validation_attempts", [])) or "-"
+    lines.append(f"\n**4. Saída estruturada:** o modelo respondeu em {so.get('llm_calls', '?')} chamada(s); "
+                 f"o JSON foi validado pelo schema `HelpdeskResponse` (Pydantic): **{val}**")
+    adj = tr.get("5_system_adjustments") or []
+    lines.append("**5. Ajustes feitos pelo código:** " + ("; ".join(adj) if adj else "nenhum"))
+    lines.append(f"\n*Para ver tudo (inclusive o JSON bruto): `python tests/trace.py --run {task_id}`*")
+    return "\n".join(lines)
+
+
+def kb_full_md(kb_id: str) -> str:
+    """Documento completo da Base de Conhecimento (o 'manual inteiro')."""
+    from agent1.rag import get_full_document
+    doc = get_full_document(kb_id)
+    if not doc:
+        return f"⚠️ Documento `{kb_id}` não encontrado."
+    return f"### 📘 {doc['id']} — {doc['title']}\n*Arquivo: `{doc['source_file']}`*\n\n{doc['body']}"
+
+
 def ticket_actions(ticket_id: str, created_at: str, completed_at: str = ""):
     payload = {"ticket_id": ticket_id, "created_at": created_at, "completed_at": completed_at}
     return [
@@ -311,16 +453,10 @@ if HAS_CHAINLIT:
         cl.user_session.set("session_id", session_id)
 
         welcome_message = (
-            "### 🤖 Central de Suporte de TI Inteligente (Nível 1)\n\n"
-            "Olá! Sou o **Agente de Triagem de TI Corporativo**. Estou conectado à monitoria de infraestrutura, "
-            "ao Active Directory e à Base de Conhecimento para diagnosticar seu problema.\n\n"
-            "**Como posso ajudar?** Exemplos comuns:\n"
-            "- *'Não consigo acessar a folha de pagamento, erro 403. E-mail maria.souza@empresa.com. Urgente até 17h.'*\n"
-            "- *'A VPN corporativa está caindo constantemente no gateway principal.'*\n"
-            "- *'Meu computador desligou e não acende nenhum LED.'*\n\n"
-            "Use os botões abaixo para **verificar os serviços**, **testar os hooks de segurança**, "
-            "**testar o servidor MCP** ou **ver os alertas de falha** do Error Workflow.\n\n"
-            f"*ID da Sessão Ativa:* `{session_id}`"
+            "### 🤖 Suporte de TI\n\n"
+            "Olá! Conte o que está acontecendo e, se puder, informe seu **e-mail corporativo**. "
+            "Eu verifico os sistemas e te digo como resolver.\n\n"
+            "*Ex.: \"Não consigo acessar a folha de pagamento, erro 403. maria.souza@empresa.com\"*"
         )
         await cl.Message(content=welcome_message, actions=panel_actions()).send()
 
@@ -334,6 +470,25 @@ if HAS_CHAINLIT:
             content = await asyncio.to_thread(run_hook_tests)
         except Exception as ex:
             content = f"❌ Não foi possível executar os hooks: `{ex}`"
+        await cl.Message(content=content).send()
+
+    @cl.action_callback("tech_details")
+    async def on_tech_details(action: cl.Action):
+        tech = cl.user_session.get(f"tech_{action.payload.get('key')}")
+        content = technical_details_md(tech) if tech else "⚠️ Detalhes técnicos indisponíveis para este chamado."
+        await cl.Message(content=content).send()
+
+    @cl.action_callback("trace")
+    async def on_trace(action: cl.Action):
+        try:
+            content = await fetch_trace_md(action.payload.get("task_id", ""))
+        except Exception as ex:
+            content = f"❌ Não foi possível consultar o trace no Agente 1: `{ex}`"
+        await cl.Message(content=content).send()
+
+    @cl.action_callback("kb_full")
+    async def on_kb_full(action: cl.Action):
+        content = await asyncio.to_thread(kb_full_md, action.payload.get("kb_id", ""))
         await cl.Message(content=content).send()
 
     @cl.action_callback("mcp_check")
@@ -381,7 +536,9 @@ if HAS_CHAINLIT:
         ).send()
 
         result_data = None
-        extra_md = ""
+        pipeline = None
+        ticket_ref = None
+        agent1_task_id = None
         followup_actions = None
         source = "n8n Webhook (assíncrono: 202 + polling de status)"
 
@@ -400,8 +557,7 @@ if HAS_CHAINLIT:
                     raise RuntimeError(f"n8n respondeu HTTP {n8n_resp.status_code}")
                 ticket_id = n8n_resp.json().get("ticket_id")
                 loading_msg.content = (
-                    f"✅ **Chamado recebido pelo n8n** (HTTP 202) — ticket `{ticket_id}`.\n\n"
-                    "Os agentes estão processando em segundo plano; acompanho o status para você..."
+                    f"✅ Recebemos seu chamado (**{ticket_id}**). Estou analisando, só um instante..."
                 )
                 await loading_msg.update()
 
@@ -434,24 +590,8 @@ if HAS_CHAINLIT:
 
                 pipeline = final.get("result") or {}
                 result_data = pipeline.get("triage_n1") or {}
-                remediation = pipeline.get("remediation_n2") or {}
-                sla = pipeline.get("subworkflow_sla") or {}
-                supervisor = pipeline.get("supervisor_decision") or {}
-                if remediation.get("skipped"):
-                    rem_line = "Não necessária (decisão do Supervisor)"
-                else:
-                    rem_line = f"`{remediation.get('status', '-')}` — {remediation.get('resolution_summary', '-')}"
-                extra_md = f"""
----
-
-### 🔧 Agente 2 (Remediação N2) e SLA:
-| Atributo | Detalhe |
-| :--- | :--- |
-| **Ticket:** | `{ticket_id}` |
-| **Decisão do Supervisor (n8n):** | {supervisor.get('audit_comment', '-')} |
-| **Remediação:** | {rem_line} |
-| **SLA:** | `{sla.get('sla_target_minutes', '-')} min` — {sla.get('assigned_team', '-')} (`{sla.get('sla_badge', '-')}`) |
-"""
+                ticket_ref = ticket_id
+                agent1_task_id = pipeline.get("agent1_task_id")
                 followup_actions = ticket_actions(
                     ticket_id, final.get("created_at", ""), final.get("completed_at", "")
                 )
@@ -469,9 +609,10 @@ if HAS_CHAINLIT:
                     )
                     if run_resp.status_code == 202:
                         task_id = run_resp.json().get("task_id")
+                        agent1_task_id = task_id
                         # Polling assíncrono em /status/{task_id}
-                        for _ in range(15):
-                            await asyncio.sleep(1.0)
+                        for _ in range(60):
+                            await asyncio.sleep(2.0)
                             status_resp = await client.get(f"{AGENT1_API_URL}/status/{task_id}", headers=AGENT1_HEADERS)
                             if status_resp.status_code == 200:
                                 status_data = status_resp.json()
@@ -497,58 +638,41 @@ if HAS_CHAINLIT:
             await loading_msg.update()
             return
 
-        # Formata o retorno estruturado para exibição no Chainlit
-        ticket_summary = result_data.get("ticket_summary", "Chamado Triado")
-        category = result_data.get("category", "Geral")
-        severity = result_data.get("severity", "Media")
-        recommended_action = result_data.get("recommended_action", "Aguardar atendimento de suporte.")
-        requires_escalation = result_data.get("requires_human_escalation", False)
-        reasoning_steps = result_data.get("reasoning_steps", [])
-        tools_invoked = result_data.get("tools_invoked", [])
-        confidence = result_data.get("confidence_score", 0.95)
+        # ------------------------------------------------------------------
+        # TP5 (feedback do professor): resposta CURTA, escrita para quem abriu o chamado.
+        # O laudo técnico completo fica guardado na sessão e aparece só pelo botão.
+        # ------------------------------------------------------------------
+        user_message = (result_data.get("user_message") or "").strip() or result_data.get(
+            "recommended_action", "Recebemos seu chamado e a equipe de suporte vai analisar.")
 
-        escalation_badge = "🚨 **Sim (Exige N2/N3 ou Intervenção Presencial)**" if requires_escalation else "✅ **Não (Auto-resolução / N1)**"
+        footer = ""
+        if ticket_ref:
+            footer = f"\n\n🎫 Chamado **{ticket_ref}**"
+            if result_data.get("requires_human_escalation"):
+                minutes = ((pipeline or {}).get("subworkflow_sla") or {}).get("sla_target_minutes")
+                if minutes:
+                    footer += f" · prazo de atendimento: **{_human_deadline(minutes)}**"
 
-        steps_formatted = "\n".join([f"{i+1}. {step}" for i, step in enumerate(reasoning_steps)]) or "Raciocínio concluído com sucesso."
-        tools_formatted = ", ".join([f"`{t}`" for t in tools_invoked]) or "Nenhuma"
+        technical = {
+            "source": source, "session_id": session_id, "ticket_id": ticket_ref, "task_id": agent1_task_id,
+            "triage": result_data, "pipeline": pipeline,
+        }
+        cl.user_session.set(f"tech_{ticket_ref or agent1_task_id}", technical)
 
-        response_md = f"""
-## 🎯 Diagnóstico de Suporte de TI Concluído
-
-**Origem do Processamento:** `{source}`
-**Sessão SQLite:** `{session_id}`
-
-| Atributo | Detalhe |
-| :--- | :--- |
-| **Resumo:** | {ticket_summary} |
-| **Categoria:** | `{category}` |
-| **Severidade:** | `{severity}` |
-| **Escalonamento Humano:** | {escalation_badge} |
-| **Confiança do Modelo:** | `{confidence * 100:.1f}%` |
-
----
-
-### 💡 Procedimento Recomendado:
-{recommended_action}
-
----
-
-### 🧠 Raciocínio Chain-of-Thought (4 Etapas):
-{steps_formatted}
-
----
-
-### 🛠️ Ferramentas Consultadas:
-{tools_formatted}
-{extra_md}"""
-        loading_msg.content = response_md
+        loading_msg.content = user_message + footer
         await loading_msg.update()
 
+        key = ticket_ref or agent1_task_id
+        actions = [cl.Action(name="tech_details", label="Ver detalhes técnicos", icon="file-text", payload={"key": key}),
+                   cl.Action(name="trace", label="Como cheguei nesta resposta", icon="route",
+                             payload={"task_id": agent1_task_id or ""})]
+        kb_ids = await _kb_ids_used(agent1_task_id, result_data)
+        for kb_id in kb_ids[:2]:
+            actions.append(cl.Action(name="kb_full", label=f"Ver procedimento completo ({kb_id})", icon="book-open",
+                                     payload={"kb_id": kb_id}))
         if followup_actions:
-            await cl.Message(
-                content="**O que deseja ver sobre este chamado?**",
-                actions=followup_actions,
-            ).send()
+            actions += followup_actions
+        await cl.Message(content="", actions=actions).send()
 
 
 else:

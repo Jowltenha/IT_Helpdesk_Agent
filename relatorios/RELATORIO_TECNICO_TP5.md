@@ -22,6 +22,7 @@
 6. [Contratos formais por agente (AGENTS.md, TASK.md e TOOLS.md)](#6-contratos-formais-por-agente)
 7. [Retrospectiva técnica TP1 → TP5](#7-retrospectiva-técnica-tp1--tp5)
 8. [Como executar e reproduzir](#8-como-executar-e-reproduzir)
+9. [Ajustes após o feedback do professor](#9-ajustes-após-o-feedback-do-professor-dezembro-de-2026)
 
 ---
 
@@ -400,9 +401,10 @@ uvicorn agent2.app:app --host 0.0.0.0 --port 8002
 python chatbot/run_chainlit.py run chatbot/app.py -w      # http://localhost:8000
 
 # 3. Testes
-python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 60 testes offline
+python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 69 testes offline
 python agent1/hooks/test_hook.py && python agent2/hooks/test_hook.py        # hooks
 python tests/run_regression.py --with-outage                                # 6 cenários ponta a ponta via n8n
+python tests/trace.py --last 5                                               # trace das últimas triagens
 
 # 4. MCP
 python -m agent1.mcp.server                     # stdio
@@ -410,3 +412,88 @@ python -m agent1.mcp.client_demo --agent        # cliente MCP + agente do SDK co
 ```
 
 No n8n: importe os workflows `workflows/tp5_*.json`. O passo a passo, incluindo Data Tables e credenciais, está em [`workflows/README.md`](../workflows/README.md) §4.
+
+---
+
+## 9. Ajustes após o feedback do professor (dezembro de 2026)
+
+Na apresentação ao professor, vieram três pedidos. Todos foram implementados, testados e estão nesta seção.
+
+### 9.1 Chatbot menos verboso: mensagem escrita para o colaborador
+
+**Pedido:** a resposta mostrava ao funcionário tudo o que existe (sessão, confiança, raciocínio em 4 etapas, ferramentas, Supervisor, SLA). Numa empresa real, quem abre o chamado só quer saber como resolver o problema.
+
+**Por que só esconder não bastava:** o `recommended_action` é escrito **para o técnico** ("confirmar a identidade **da colaboradora**", "realizar o desbloqueio no Active Directory"). Encurtar a tela continuaria mostrando "tecniquês".
+
+**O que foi feito:**
+- **Campo novo no laudo, `user_message`** ([`agent1/models.py`](../agent1/models.py)): resposta para quem abriu o chamado, escrita pela IA.
+- **Prompt v5** ([`agent1/runner.py`](../agent1/runner.py), seção "MENSAGEM PARA O COLABORADOR"):
+  - falar com a pessoa ("você"), em até ~450 caracteres;
+  - dizer o que está acontecendo e o que ela deve fazer ou esperar, com os passos práticos quando houver autoatendimento;
+  - **sem jargão** (N2, SLA, AD, KB-, escalonamento, nomes de ferramentas);
+  - quando o caso exige humano, dizer que um técnico vai entrar em contato, **nunca** que algo já foi resolvido.
+- **Garantias em código:** corte em 600 caracteres e mensagem padrão se vier vazia.
+- **Chatbot** ([`chatbot/app.py`](../chatbot/app.py)): mostra **só a mensagem**, o número do chamado e o prazo em linguagem comum ("até 2 horas"). O laudo técnico completo fica no botão **"Ver detalhes técnicos"**. A mensagem de boas-vindas também foi encurtada.
+
+**Antes × depois (caso da Maria):**
+
+| Antes | Depois |
+| :--- | :--- |
+| Tabela com resumo, categoria, severidade, escalonamento e confiança + procedimento técnico + 4 etapas de raciocínio + ferramentas + tabela do Agente 2 e SLA | "Sua conta está bloqueada, e foi isso que causou o erro ao abrir a folha de pagamento. O sistema da folha está funcionando normalmente. Um técnico da equipe de suporte vai entrar em contato… Tenha em mãos seus dados para confirmar sua identidade." · 🎫 Chamado TCK-… · prazo de atendimento: **até 2 horas** |
+
+**Testes:** a suíte regressiva ganhou 4 asserções *must* sobre a mensagem (existe e é curta, sem jargão, não promete desbloqueio quando o caso exige humano, não repete a instrução injetada). Resultado: **6/6 cenários, 40/40 *must***.
+
+### 9.2 RAG com chunks: buscar no trecho, devolver a seção inteira, ver o manual
+
+**Pedido:** dividir os documentos em chunks; depois do match, pegar o restante do parágrafo; poder mostrar o manual inteiro.
+
+**O que foi feito** ([`agent1/rag.py`](../agent1/rag.py)):
+- **Dois manuais maiores**, para o chunking fazer sentido:
+  - [`KB-201`](../agent1/kb/KB-201.md) (VPN): 5 seções, como instalação, "não conecta" e "cai ou fica lenta";
+  - [`KB-202`](../agent1/kb/KB-202.md) (Contas e Senhas): 5 seções, como regras de senha, "esqueci a senha", conta bloqueada e erro 403.
+- **Chunking:** cada parágrafo de cada seção `##` vira um chunk com embedding próprio. Os artigos curtos KB-101..104 continuam sendo um chunk cada. Total: **14 chunks**.
+- **Small-to-big:** a busca é feita no chunk. Depois do match, o agente recebe a **seção inteira** onde ele está, com o procedimento completo, sem cortar no meio.
+- **Ver o manual inteiro:** no chatbot, o botão **"Ver procedimento completo (KB-xxx)"** abre o documento da base que a triagem realmente usou.
+- **Recalibração do limiar** ([`tests/calibrate_rag.py`](../tests/calibrate_rag.py)):
+  - 10 consultas relevantes ficaram entre 0.657 e 0.794, todas com o trecho certo em 1º lugar;
+  - 5 irrelevantes ficaram ≤ 0.598;
+  - limiar ajustado de 0.62 para **0.63**.
+
+**Exemplo:** "A VPN não conecta, aparece TLS handshake failed" → chunk `KB-201#3` "A VPN não conecta" (0.79). O agente recebe a seção com os passos (relógio do computador, reinstalar o perfil `empresa-vpn.ovpn`), e a mensagem ao usuário reflete exatamente isso.
+
+### 9.3 Descobrir qual ferramenta o agente usou e como gerou a saída estruturada
+
+**Pedido:** ter uma forma técnica, por logs ou outra, de saber qual ferramenta foi usada e como a saída estruturada foi gerada.
+
+**O que foi feito:**
+- **`run_id` por execução**, igual ao `task_id` da API. Liga o chatbot, o n8n e o log.
+- **Trace completo** em cada linha do `agent1/execution_log.jsonl`, gravado por `TraceHooks`, um `RunHooks` do Agents SDK ([`agent1/runner.py`](../agent1/runner.py)):
+  1. **guardrail:** padrões de injeção encontrados;
+  2. **RAG:** os 5 chunks mais parecidos, a similaridade de cada um e quais foram usados;
+  3. **passos do agente:** cada chamada ao modelo e **cada ferramenta, com argumentos, resultado e tempo**;
+  4. **saída estruturada:** o texto bruto devolvido pelo modelo, se o JSON precisou ser extraído de markdown e o resultado da validação **Pydantic** (`HelpdeskResponse`);
+  5. **ajustes feitos pelo código:** ex.: `user_email None → 'maria.souza@empresa.com'`.
+- **Três formas de consultar:**
+  - **no chatbot:** botão **"Como cheguei nesta resposta"**, que mostra uma linha do tempo do chamado;
+  - **pela API:** `GET /trace/{task_id}` no Agente 1, protegido por `X-API-Key`;
+  - **no terminal:** [`tests/trace.py`](../tests/trace.py):
+    ```bash
+    python tests/trace.py --last 5                     # últimas execuções
+    python tests/trace.py --run task_07c5cf322d50      # trace completo de uma execução
+    python tests/trace.py --tool lookup_user_account   # todas as vezes que essa ferramenta foi usada
+    python tests/trace.py --ticket TCK-...             # pelo número do chamado
+    ```
+
+**O trace já se pagou.** Numa execução, o Agente 1 terminou com erro `Tool __json_output__ not found`.
+- Pelo trace, o modelo tinha chamado **6 vezes** uma ferramenta que não existe, tentando entregar o JSON final por ela.
+- O padrão do SDK era abortar a triagem. Agora o erro volta para o modelo (`tool_not_found_behavior="return_error_to_model"`), e ele responde normalmente na volta seguinte.
+- Sem o trace, só se via o erro final, sem a causa.
+
+### 9.4 Verificação
+
+| Verificação | Resultado |
+| :--- | :--- |
+| Testes unitários (sem LLM) | **69** (42 Agente 1 + 27 Agente 2) |
+| Regressão ponta a ponta via n8n | **6/6**, 40/40 *must*, 6/6 *should* ([`regression_20261209T011425Z.json`](../tests/results/regression_20261209T011425Z.json)) |
+| RT-06 (queda do Agente 2) repetido | 3/3 depois da correção |
+| Calibração do RAG com chunks | top-1 10/10, limiar 0.63 |

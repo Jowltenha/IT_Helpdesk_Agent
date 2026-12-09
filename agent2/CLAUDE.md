@@ -28,7 +28,7 @@ agent2/
 ├── data/active_directory.json   # DADO ESTRUTURADO simulado: estado inicial do AD (carregado em memória)
 ├── security.py       # require_api_key (AGENT2_API_TOKEN)
 ├── hooks/post_tool_auditor.py   # PostToolUse: compliance_hash + hooks/security_audit.log
-├── test_agent2_unit.py          # 26 testes offline (pytest)
+├── test_agent2_unit.py          # 27 testes offline (pytest)
 ├── test_agent2_api.py           # ciclo HTTP
 ├── settings.json · SKILL.md · subagents/sla_auditor.md
 └── AGENTS.md · TASK.md · TOOLS.md · CLAUDE.md
@@ -47,7 +47,7 @@ agent2/
 ```bash
 source .venv/bin/activate
 uvicorn agent2.app:app --host 0.0.0.0 --port 8002
-python -m pytest agent2/test_agent2_unit.py -q           # 26 testes offline
+python -m pytest agent2/test_agent2_unit.py -q           # 27 testes offline
 python tests/run_regression.py --with-outage             # inclui RT-06 (Agente 2 fora do ar)
 ```
 

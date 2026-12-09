@@ -96,7 +96,7 @@ Consulta perfil, grupos e bloqueio de um colaborador no Active Directory.
 
 ## 3. `query_troubleshooting_kb`
 
-Busca semântica nos procedimentos da Base de Conhecimento (KB-101 a KB-104).
+Busca semântica nos procedimentos da Base de Conhecimento: artigos curtos KB-101..104 e manuais KB-201 (VPN) e KB-202 (Contas e Senhas), divididos em **chunks**.
 
 **Entrada** (`QueryKBInput`):
 
@@ -111,26 +111,27 @@ Busca semântica nos procedimentos da Base de Conhecimento (KB-101 a KB-104).
 | :--- | :--- | :--- |
 | `query` | string | consulta efetivamente executada |
 | `status` | enum | `ENCONTRADO` · `SEM_ARTIGO_RELEVANTE` · `KB_INDISPONIVEL` · `NEGADO_PELO_HOOK` |
-| `articles[]` | `KnowledgeArticle` | `article_id`, `title`, `category`, `solution`, `relevance_score` (0–1) |
-| `min_similarity` | float | limiar aplicado (`RAG_MIN_SIMILARITY`, padrão 0.62) |
+| `articles[]` | `KnowledgeArticle` | `article_id`, `title`, `section` (seção do documento), `chunk_id` (ex.: `KB-201#4`), `category`, `solution` (**texto da seção inteira**), `source_file`, `relevance_score` (0–1) |
+| `min_similarity` | float | limiar aplicado (`RAG_MIN_SIMILARITY`, padrão 0.63) |
 | `message` | string | orientação (ex.: "Nenhum artigo relevante; nao cite IDs de artigo no laudo.") |
 
-**Algoritmo:**
-- embedding da consulta com `gemini-embedding-001` (1536 dimensões) via `POST /v1/embeddings` do proxy;
-- similaridade de cosseno com os 4 artigos, indexados uma vez por processo;
-- retorna o top-k com score ≥ limiar.
+**Algoritmo (chunking "small-to-big"):**
+- **indexação:** cada documento é dividido em chunks. Nos manuais, cada parágrafo de cada seção `##` é um chunk; os artigos curtos são um chunk cada. Hoje são **14 chunks**, indexados com `gemini-embedding-001` (1536 dimensões) uma vez por processo;
+- **busca:** embedding da consulta → similaridade de cosseno com cada chunk;
+- **expansão:** para cada chunk com score ≥ limiar, devolve a **seção inteira** onde ele está (sem repetir seções), até `top_k`;
+- o documento completo fica disponível para o chatbot ("Ver procedimento completo").
 
-**Calibração do limiar** ([`tests/results/rag_calibration.json`](../tests/results/rag_calibration.json)):
-- 7 consultas relevantes ficaram entre 0.643 e 0.778, todas com o artigo certo em 1º lugar;
-- 5 consultas irrelevantes ficaram ≤ 0.593;
-- limiar adotado: 0.62.
+**Calibração do limiar** ([`tests/results/rag_calibration.json`](../tests/results/rag_calibration.json), refeita depois do chunking):
+- 10 consultas relevantes ficaram entre 0.657 e 0.794, todas com o trecho certo em 1º lugar (ex.: "TLS handshake failed" → `KB-201#3`, "tamanho mínimo da senha" → `KB-202#2`);
+- 5 consultas irrelevantes ficaram ≤ 0.598;
+- limiar adotado: **0.63** (antes do chunking era 0.62).
 
 **Exemplo:**
 ```json
 // in
 {"query":"esqueci minha senha do outlook","top_k":1}
 // out
-{"query":"esqueci minha senha do outlook","status":"ENCONTRADO","articles":[{"article_id":"KB-104","title":"Política de Redefinição de Senha e Desbloqueio de E-mail Corporativo","category":"Acessos/Senhas","solution":"Para redefinição de senha do Outlook/Office 365: 1. ...","relevance_score":0.735}],"min_similarity":0.62,"message":""}
+{"query":"esqueci minha senha do outlook","status":"ENCONTRADO","articles":[{"article_id":"KB-104","title":"Política de Redefinição de Senha e Desbloqueio de E-mail Corporativo","section":"Política de Redefinição de Senha e Desbloqueio de E-mail Corporativo","chunk_id":"KB-104#1","category":"Acessos/Senhas","solution":"Para redefinição de senha do Outlook/Office 365: 1. ...","source_file":"agent1/kb/KB-104.md","relevance_score":0.724}],"min_similarity":0.63,"message":""}
 ```
 
 ---

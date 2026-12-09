@@ -89,7 +89,7 @@ Este repositório contém o **Agente Inteligente de Triagem de Suporte de TI Ní
 - **OpenAI Python SDK (`AsyncOpenAI`)** com integração ao proxy local **9Router Proxy / Antigravity**.
 - Ferramentas externas tipadas decoradas com `@function_tool` compatíveis com o OpenAI Agents SDK.
 - Persistência relacional em banco SQLite (`agent_sessions.db`).
-- Busca semântica RAG (embeddings `gemini-embedding-001`, 1536 dimensões, cosseno, limiar 0.62) para recuperação procedural da Base de Conhecimento.
+- Busca semântica RAG (embeddings `gemini-embedding-001`, 1536 dimensões, cosseno, chunks por seção, limiar 0.63) para recuperação procedural da Base de Conhecimento.
 - **Sem fallbacks simulados:** falhas viram `status=error` explícito (o professor penalizou respostas prontas no TP2).
 - Segredos somente em `.env` (fora do git) e em credenciais do n8n; nunca em código ou JSON de workflow.
 - Padrão de respostas estritamente validadas em JSON sem invólucros markdown.

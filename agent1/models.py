@@ -85,6 +85,14 @@ class HelpdeskResponse(BaseModel):
     Laudo estruturado e validado do Agente de Triagem N1.
     Combina classificação, recomendação, rastreamento de raciocínio CoT e ferramentas.
     """
+    user_message: str = Field(
+        default="",
+        description=(
+            "Resposta para QUEM ABRIU O CHAMADO, em linguagem simples, falando diretamente com a pessoa "
+            "('você'), sem jargão técnico. Diz o que está acontecendo e o que ela deve fazer ou esperar. "
+            "É o único texto exibido no chatbot; o restante do laudo é para a equipe de TI."
+        ),
+    )
     ticket_summary: str = Field(description="Resumo claro e conciso do problema relatado em até 10 palavras.")
     category: Category = Field(description="Categoria: Hardware, Software, Redes/VPN, Acessos/Senhas ou Outros.")
     severity: Severity = Field(description="Severidade: Baixa, Media, Alta ou Critica (sem acento).")
@@ -171,11 +179,14 @@ class UserAccountResult(BaseModel):
 
 
 class KnowledgeArticle(BaseModel):
-    """Artigo da Base de Conhecimento recuperado via RAG."""
-    article_id: str = Field(description="Identificador único do artigo (KB-101 a KB-104).")
-    title: str = Field(description="Título do artigo.")
+    """Trecho da Base de Conhecimento recuperado via RAG (busca no chunk, devolve a seção inteira)."""
+    article_id: str = Field(description="Identificador do documento (KB-101..104 artigos curtos; KB-201/202 manuais).")
+    title: str = Field(description="Título do documento.")
+    section: str = Field(default="", description="Seção do documento onde o trecho foi encontrado.")
+    chunk_id: str = Field(default="", description="Chunk que casou com a busca (ex.: 'KB-201#4' = seção 4 do KB-201).")
     category: str = Field(description="Categoria associada.")
-    solution: str = Field(description="Procedimento passo a passo para resolução.")
+    solution: str = Field(description="Texto completo da seção (procedimento passo a passo).")
+    source_file: str = Field(default="", description="Arquivo Markdown de origem (para ver o documento inteiro).")
     relevance_score: float = Field(ge=0.0, le=1.0, description="Similaridade de cosseno com a consulta.")
 
 

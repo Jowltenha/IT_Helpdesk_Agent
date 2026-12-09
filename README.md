@@ -63,12 +63,12 @@ IT_Helpdesk_Agent/
 │   ├── tools.py                    # Ferramentas (@function_tool) com interceptação de Hook
 │   ├── memory.py                   # SQLiteSession oficial do SDK (agent1_sessions.db)
 │   ├── rag.py                      # VectorEmbeddingRAG (Vetores Densos de Embeddings + Cosseno)
-│   ├── kb/                         # DADO NÃO ESTRUTURADO: artigos KB-101..104 em Markdown
+│   ├── kb/                         # DADO NÃO ESTRUTURADO: artigos KB-101..104 e manuais KB-201/202 (Markdown)
 │   ├── data/                       # DADO ESTRUTURADO: active_directory.json, system_status.json
 │   ├── security.py                 # Autenticação X-API-Key (TP5)
 │   ├── mcp/server.py               # Servidor MCP FastMCP + schemas Pydantic (#Req 6, TP5)
 │   ├── mcp/client_demo.py          # Prova de integração MCP (cliente + Agents SDK)
-│   ├── test_agent1_unit.py         # 34 testes offline (pytest) — TP5
+│   ├── test_agent1_unit.py         # 42 testes offline (pytest) — TP5
 │   ├── TASK.md · TOOLS.md          # Contratos formais de tarefas e ferramentas (TP5)
 │   ├── settings.json               # Governança formal: políticas allow, deny, ask e hooks
 │   ├── SKILL.md                    # Skill reutilizável: active-directory-diagnostics
@@ -97,7 +97,7 @@ IT_Helpdesk_Agent/
 │   ├── subagents/                  # Subagentes especializados
 │   │   └── sla_auditor.md          # Subagente auditor de conformidade de SLA e ITSM
 │   ├── test_agent2_api.py          # Testes automatizados de API e auditoria
-│   ├── test_agent2_unit.py         # 26 testes offline (pytest) — TP5
+│   ├── test_agent2_unit.py         # 27 testes offline (pytest) — TP5
 │   ├── security.py                 # Autenticação X-API-Key (TP5)
 │   ├── TASK.md · TOOLS.md          # Contratos formais de tarefas e ferramentas (TP5)
 │   ├── AGENTS.md                   # Catálogo formal de contratos do Agente 2

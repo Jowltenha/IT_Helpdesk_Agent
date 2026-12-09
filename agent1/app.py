@@ -2,12 +2,14 @@
 Serviço FastAPI do Agente 1 (Triagem de TI Nível 1) — porta 8001.
  - POST /run: 202 Accepted com task_id imediatamente (processamento em BackgroundTasks).
  - GET /status/{task_id}: pending | done | error.
+ - GET /trace/{task_id}: caminho completo da triagem (guardrail, RAG, ferramentas, saída estruturada).
  - GET /health: liveness + versão do prompt.
 
 TP5: timeout por tarefa (AGENT1_TASK_TIMEOUT_SECONDS) — uma tarefa nunca fica 'pending'
 para sempre; ao estourar vira 'error' com mensagem clara, que o n8n trata como falha.
 """
 import asyncio
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -50,7 +52,7 @@ async def process_agent_task(task_id: str, user_prompt: str, session_id: str):
     """Executada em segundo plano via BackgroundTasks."""
     try:
         result: HelpdeskResponse = await asyncio.wait_for(
-            runner.run(user_prompt=user_prompt, session_id=session_id), timeout=TASK_TIMEOUT_SECONDS
+            runner.run(user_prompt=user_prompt, session_id=session_id, run_id=task_id), timeout=TASK_TIMEOUT_SECONDS
         )
         TASKS_DB[task_id].update(status="done", completed_at=_now(), result=result)
     except asyncio.TimeoutError:
@@ -90,6 +92,24 @@ async def get_task_status(task_id: str):
     if task_id not in TASKS_DB:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Tarefa '{task_id}' nao encontrada.")
     return TaskStatusResponse(**TASKS_DB[task_id])
+
+
+@app.get("/trace/{task_id}", dependencies=[Depends(require_api_key)],
+         summary="Trace da execução: o que o agente fez para chegar ao laudo")
+async def get_task_trace(task_id: str):
+    """
+    Lê o execution_log.jsonl (append-only) e devolve a linha da execução cujo run_id = task_id:
+    guardrail, trechos do RAG, cada ferramenta chamada (argumentos, resultado, tempo), a saída
+    bruta do modelo, a validação Pydantic e os ajustes feitos pelo código.
+    """
+    try:
+        with open(runner.log_path, encoding="utf-8") as f:
+            for line in f:
+                if f'"run_id": "{task_id}"' in line:
+                    return json.loads(line)
+    except FileNotFoundError:
+        pass
+    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Trace de '{task_id}' nao encontrado.")
 
 
 @app.get("/health", summary="Verificação de integridade do serviço")

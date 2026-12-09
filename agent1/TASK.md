@@ -81,10 +81,10 @@
 | | |
 | :--- | :--- |
 | **Input** | texto do chamado (contexto do prompt) ou `query` (tool `query_troubleshooting_kb`) |
-| **Processo** | Embedding da consulta com `gemini-embedding-001` (1536 dimensões) → cosseno contra KB-101..KB-104 → top-k com score ≥ 0.62 |
+| **Processo** | Embedding da consulta com `gemini-embedding-001` (1536 dimensões) → cosseno contra os **14 chunks** (seções dos manuais KB-201/202 e artigos KB-101..104) → para cada chunk com score ≥ 0.63, devolve a **seção inteira** (small-to-big) |
 | **Output (contexto)** | `--- CONTEXTO PROCEDURAL (RAG KB RETRIEVAL VIA EMBEDDINGS) ---` com ID, título, similaridade e procedimento. Ou `SEM_ARTIGO_RELEVANTE`, ou `KB_INDISPONIVEL`. |
 | **Output (tool)** | `KBSearchResult` (ver `TOOLS.md` §3) |
-| **Exemplo** | `"esqueci minha senha do outlook"` → `KB-104` (0.735) · `"impressora sem toner"` → nenhum artigo (top-1 0.593 < 0.62) |
+| **Exemplo** | `"a VPN não conecta, TLS handshake failed"` → `KB-201#3` "A VPN não conecta" (0.794) · `"impressora sem toner"` → nenhum trecho (top-1 0.598 < 0.63) |
 
 ## T4: Memória por sessão
 

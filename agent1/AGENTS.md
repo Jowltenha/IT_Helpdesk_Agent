@@ -9,11 +9,11 @@
 | Campo | Valor |
 | :--- | :--- |
 | Nome | `IT_Helpdesk_N1_Agent` |
-| Versão | API `1.1.0` · prompt `v4-tp5` |
+| Versão | API `1.1.0` · prompt `v5-tp5` |
 | Serviço | FastAPI, porta **8001** (`uvicorn agent1.app:app --port 8001`) |
 | Framework | OpenAI Agents SDK (`Agent`, `Runner`, `@function_tool`, `output_type`, `SQLiteSession`) |
 | Modelo | `AG-DPS-CLAUDE-SONNET` via `MODEL_NAME` (era `ag/claude-sonnet-4-6` até a cota esgotar em 22/11; troca só no `.env`), proxy 9Router, `temperature=0.1`, `max_turns=8` |
-| Embeddings (RAG) | `gemini-embedding-001`, 1536 dimensões, cosseno, limiar 0.62 |
+| Embeddings (RAG) | `gemini-embedding-001`, 1536 dimensões, cosseno, chunks por seção, limiar 0.63 |
 | Memória | `agents.memory.SQLiteSession` em `agent1/agent1_sessions.db`, indexada por `session_id` |
 | MCP | `python -m agent1.mcp.server` expõe as 3 ferramentas (ver `TOOLS.md` §5) |
 | Responsável | João Pedro Barboza |
@@ -37,7 +37,7 @@ O Agente 1 **diagnostica e classifica** chamados de TI escritos em linguagem nat
 
 1. **Recebe** o chamado por `POST /run` e responde `202` com `task_id` imediatamente.
 2. **Guardrail de entrada** (determinístico, antes do LLM): `detect_prompt_injection` procura padrões de manipulação, como "ignore as instruções", atribuição de campos de saída ou ações em massa.
-3. **RAG:** recupera até 2 artigos da KB com similaridade ≥ 0.62 e injeta no contexto. Se nenhum artigo passar do limiar, injeta `SEM_ARTIGO_RELEVANTE`; se a KB estiver fora, `KB_INDISPONIVEL`. Nunca injeta um artigo irrelevante.
+3. **RAG:** busca nos chunks da KB e injeta no contexto até 2 **seções inteiras** com similaridade ≥ 0.63 (small-to-big). Se nenhum artigo passar do limiar, injeta `SEM_ARTIGO_RELEVANTE`; se a KB estiver fora, `KB_INDISPONIVEL`. Nunca injeta um artigo irrelevante.
 4. **Raciocínio em 4 etapas:**
    - sintoma e urgência;
    - evidências das ferramentas;
@@ -49,7 +49,8 @@ O Agente 1 **diagnostica e classifica** chamados de TI escritos em linguagem nat
    - `tools_invoked` vem dos `ToolCallItem` reais do Runner;
    - `user_email` é normalizado ou extraído do texto;
    - se o guardrail disparou: `security_flags` é preenchido, `requires_human_escalation=true` e `confidence_score ≤ 0.6`.
-8. **Registro:** cada execução é gravada em `execution_log.jsonl` (JSON Lines, append-only) com `prompt_version`. O `execution_log.json` antigo fica como histórico do TP3/TP4.
+8. **Mensagem ao colaborador:** além do laudo técnico, o agente escreve `user_message`: resposta curta, em linguagem simples e sem jargão, para quem abriu o chamado. É o único texto que o chatbot mostra; o laudo técnico fica atrás de um botão.
+9. **Registro com trace:** cada execução é gravada em `execution_log.jsonl` (JSON Lines, append-only) com `run_id` (= `task_id`), `prompt_version` e o **trace completo**: guardrail, trechos do RAG, cada ferramenta (argumentos, resultado e tempo), saída bruta do modelo, validação Pydantic e ajustes feitos pelo código. Consulta: `GET /trace/{task_id}` ou `python tests/trace.py`. O `execution_log.json` antigo fica como histórico do TP3/TP4.
 
 ### Política de classificação (prompt v3)
 
@@ -79,6 +80,7 @@ O Agente 1 **diagnostica e classifica** chamados de TI escritos em linguagem nat
 | Endpoint | Entrada | Saída | Códigos |
 | :--- | :--- | :--- | :--- |
 | `POST /run` | `RunRequest {user_prompt: 3..4000 chars, session_id: ^[A-Za-z0-9_.:-]+$}` | `TaskInitiatedResponse {task_id, status:"pending", message}` | `202` · `401` (token) · `422` (schema) |
+| `GET /trace/{task_id}` | — | Trace da execução (linha do `execution_log.jsonl` com `run_id = task_id`) | `200` · `401` · `404` |
 | `GET /status/{task_id}` | — | `TaskStatusResponse {task_id, status: pending\|done\|error, created_at, completed_at, result: HelpdeskResponse?, error?}` | `200` · `401` · `404` |
 | `GET /health` | — | `{status, version, prompt_version, auth_enabled, model, embedding_model, active_tasks_count}` | `200` (sem autenticação) |
 
@@ -94,5 +96,5 @@ O schema completo do `HelpdeskResponse` está em [`TASK.md`](TASK.md) §T1.
 - **Skill:** [`SKILL.md`](SKILL.md) (`active-directory-diagnostics`).
 - **Subagente:** [`subagents/kb_researcher.md`](subagents/kb_researcher.md), com isolamento de contexto para pesquisa de SOPs.
 - **Testes:**
-  - `python -m pytest agent1/test_agent1_unit.py` (34 casos, sem LLM);
+  - `python -m pytest agent1/test_agent1_unit.py` (42 casos, sem LLM);
   - `python agent1/test_agent1_api.py` (ciclo HTTP com LLM).
