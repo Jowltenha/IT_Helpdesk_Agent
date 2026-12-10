@@ -35,6 +35,16 @@ Chatbot ─POST /webhook/helpdesk-triage-tp4─► Normalizar ► Registrar (pro
   Merge (Agente 1 + Agente 2 ou "não necessário") ► Sub-workflow SLA ► Consolidar ► Salvar (done)
 ```
 
+### Regras do Supervisor (terceiro agente)
+
+Em ordem:
+1. O laudo exige humano → `DISPATCH_INCIDENT`.
+2. Severidade **Baixa** e o colaborador só pediu orientação ou informação (como fazer algo, autoatendimento, status de um chamado) → **não aciona o Agente 2**. Regra criada na preparação da apresentação: antes, "como configuro a VPN no Linux?" abria um incidente sem necessidade.
+3. A política da categoria permite ação automática → `UNLOCK_ACCOUNT` / `VPN_FAILOVER`.
+4. Caso contrário → nenhuma ação.
+
+O webhook `GET /webhook/helpdesk-status` aceita o número completo (`TCK-…`) ou só o número final (`2159`). Ele é usado pelo chatbot e pela ferramenta `get_ticket_status` do Agente 1. Qualquer outro valor, inclusive curingas como `%`, devolve "não encontrado".
+
 ## 2. Error handling (Error Trigger)
 
 O workflow principal tem `settings.errorWorkflow = XTwrw7QKUh7netfC`. **Qualquer** execução de produção que termine em erro aciona o Error Workflow:

@@ -190,6 +190,30 @@ class KnowledgeArticle(BaseModel):
     relevance_score: float = Field(ge=0.0, le=1.0, description="Similaridade de cosseno com a consulta.")
 
 
+class TicketStatusResult(BaseModel):
+    """
+    Saída de get_ticket_status: andamento de um chamado já aberto (DADO ESTRUTURADO).
+    Fonte: Data Table `helpdesk_tickets` do n8n, lida pelo webhook GET /webhook/helpdesk-status.
+    """
+    ticket_ref: str = Field(description="Referência consultada (número completo ou só o número final).")
+    found: bool = Field(description="True se o chamado existe na tabela de chamados.")
+    status: Literal["EM_ANDAMENTO", "CONCLUIDO", "COM_ERRO", "NAO_ENCONTRADO", "NEGADO_PELO_HOOK", "INDISPONIVEL"] = Field(
+        description="Situação do chamado."
+    )
+    ticket_id: Optional[str] = Field(default=None, description="Número completo do chamado (TCK-...).")
+    stage: Optional[str] = Field(default=None, description="Etapa: received, triage_done, completed ou failed.")
+    opened_at: Optional[str] = Field(default=None, description="Abertura (ISO 8601, UTC).")
+    completed_at: Optional[str] = Field(default=None, description="Conclusão (ISO 8601, UTC).")
+    summary: Optional[str] = Field(default=None, description="Resumo do problema registrado na triagem.")
+    category: Optional[str] = Field(default=None, description="Categoria da triagem.")
+    severity: Optional[str] = Field(default=None, description="Severidade da triagem.")
+    assigned_team: Optional[str] = Field(default=None, description="Equipe responsável, quando houve encaminhamento.")
+    sla_target_minutes: Optional[int] = Field(default=None, description="Prazo de atendimento em minutos.")
+    sla_deadline: Optional[str] = Field(default=None, description="Data/hora limite do atendimento (ISO 8601, UTC).")
+    remediation: Optional[str] = Field(default=None, description="O que o Agente 2 fez (ex.: 'dispatch_sla_incident: DISPATCHED').")
+    message: str = Field(default="", description="Mensagem explicativa.")
+
+
 class KBSearchResult(BaseModel):
     """Saída de query_troubleshooting_kb."""
     query: str = Field(description="Consulta efetivamente executada (após sanitização do hook).")

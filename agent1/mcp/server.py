@@ -32,9 +32,10 @@ if ROOT_DIR not in sys.path:
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 from mcp.types import ToolAnnotations  # noqa: E402
 
-from agent1.models import KBSearchResult, SystemStatus, UserAccountResult  # noqa: E402
+from agent1.models import KBSearchResult, SystemStatus, TicketStatusResult, UserAccountResult  # noqa: E402
 from agent1.tools import (  # noqa: E402
     check_system_status_impl,
+    get_ticket_status_impl,
     lookup_user_account_impl,
     query_troubleshooting_kb_impl,
 )
@@ -78,6 +79,16 @@ class QueryKBInput(BaseModel):
         examples=["erro 403 folha conta bloqueada"],
     )]
     top_k: Annotated[int, Field(default=2, ge=1, le=4, description="Máximo de artigos retornados.")] = 2
+
+
+class TicketStatusInput(BaseModel):
+    """Entrada de get_ticket_status."""
+    model_config = ConfigDict(extra="forbid")
+    ticket_ref: Annotated[str, Field(
+        min_length=1, max_length=40,
+        description="Número do chamado: completo (TCK-...) ou só o número final (#2159).",
+        examples=["TCK-20261208-220637-2159", "#2159"],
+    )]
 
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
@@ -126,7 +137,7 @@ def mcp_lookup_user_account(
 @mcp.tool(
     name="query_troubleshooting_kb",
     title="Busca na Base de Conhecimento",
-    description="Busca semântica (embeddings + cosseno) nos procedimentos KB-101 a KB-104, com limiar mínimo de similaridade.",
+    description="Busca semântica (embeddings + cosseno) nos chunks da Base de Conhecimento (KB-10x e manuais KB-20x); devolve a seção inteira.",
     annotations=READ_ONLY,
     structured_output=True,
 )
@@ -136,6 +147,21 @@ def mcp_query_troubleshooting_kb(
 ) -> KBSearchResult:
     request = QueryKBInput(query=query, top_k=top_k)
     return query_troubleshooting_kb_impl(request.query, top_k=request.top_k)
+
+
+@mcp.tool(
+    name="get_ticket_status",
+    title="Status de um chamado",
+    description="Consulta o andamento de um chamado já aberto (situação, equipe e prazo) na tabela de chamados.",
+    annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    structured_output=True,
+)
+def mcp_get_ticket_status(
+    ticket_ref: Annotated[str, Field(min_length=1, max_length=40,
+                                     description=TicketStatusInput.model_fields["ticket_ref"].description)],
+) -> TicketStatusResult:
+    request = TicketStatusInput(ticket_ref=ticket_ref)
+    return get_ticket_status_impl(request.ticket_ref)
 
 
 @mcp.resource("helpdesk://agent1/contract", name="agent1-tools-contract", mime_type="text/markdown")

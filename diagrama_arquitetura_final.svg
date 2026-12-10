@@ -1,0 +1,188 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title>IT Helpdesk Multi-Agente — Arquitetura final (TP5)</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#dc2626"/>
+    </marker>
+    <style>
+      .t { fill: #0f172a; }
+      .h { font-weight: 700; }
+      .s { fill: #334155; }
+      .badge circle { fill: #0f172a; }
+      .badge text { fill: #ffffff; font-weight: 700; font-size: 16px; text-anchor: middle; }
+      .lbl { fill: #334155; font-size: 12px; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1600" height="1000" fill="#ffffff"/>
+
+  <!-- Título -->
+  <text x="30" y="48" font-size="30" class="t h">IT Helpdesk Multi-Agente — Arquitetura final (TP5)</text>
+  <text x="30" y="80" font-size="17" class="s">O LLM interpreta; o código decide. Os dois agentes não se conhecem: quem os integra é o n8n.</text>
+
+  <!-- ⑨ Chatbot -->
+  <rect x="30" y="110" width="260" height="320" rx="14" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="45" y="150" font-size="19" class="t h">Chatbot · Chainlit</text>
+  <text x="45" y="173" font-size="15" class="s">:8000 · gatilho único</text>
+  <text x="45" y="207" font-size="15" class="t">Colaborador escreve o</text>
+  <text x="45" y="227" font-size="15" class="t">chamado em texto livre</text>
+  <text x="45" y="259" font-size="15" class="t">Resposta curta para o</text>
+  <text x="45" y="279" font-size="15" class="t">colaborador (user_message)</text>
+  <text x="45" y="312" font-size="14" class="s">Botões: detalhes técnicos,</text>
+  <text x="45" y="332" font-size="14" class="s">como cheguei na resposta,</text>
+  <text x="45" y="352" font-size="14" class="s">manual completo, MCP,</text>
+  <text x="45" y="372" font-size="14" class="s">alertas de falha</text>
+  <g class="badge"><circle cx="30" cy="110" r="15"/><text x="30" y="116">9</text></g>
+
+  <!-- Setas chatbot ↔ n8n -->
+  <line x1="290" y1="185" x2="327" y2="185" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="309" y="177" class="lbl" text-anchor="middle">POST</text>
+  <line x1="330" y1="210" x2="293" y2="210" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="309" y="226" class="lbl" text-anchor="middle">202</text>
+  <path d="M290,400 H316 V529 H346" fill="none" stroke="#334155" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+  <text x="304" y="452" class="lbl" text-anchor="middle" transform="rotate(-90 304 452)">status a cada 3 s</text>
+
+  <!-- n8n -->
+  <rect x="330" y="110" width="670" height="560" rx="14" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5"/>
+  <text x="350" y="142" font-size="20" class="t h">n8n · Orquestrador (Docker :5678)</text>
+  <g class="badge"><circle cx="945" cy="134" r="15"/><text x="945" y="140">5</text></g>
+  <g class="badge"><circle cx="980" cy="134" r="15"/><text x="980" y="140">7</text></g>
+
+  <rect x="350" y="155" width="630" height="58" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="365" y="178" font-size="15" class="t">Webhook recebe o chamado → registra na tabela de chamados</text>
+  <text x="365" y="200" font-size="15" class="t">→ responde 202 + ticket_id na hora (o chatbot não fica esperando)</text>
+
+  <rect x="350" y="223" width="630" height="36" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="365" y="246" font-size="14" class="s">Configuração: Data Table helpdesk_config · Segredos: credenciais criptografadas (X-API-Key)</text>
+
+  <rect x="350" y="270" width="305" height="120" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="372" y="294" font-size="15" class="t h">Polling do Agente 1</text>
+  <text x="372" y="316" font-size="14" class="t">POST /run → 202 + task_id</text>
+  <text x="372" y="336" font-size="14" class="t">Wait 3 s → GET /status</text>
+  <text x="372" y="356" font-size="14" class="t">repete até "done" (máx. 40×)</text>
+  <text x="372" y="376" font-size="14" class="s">erro ou timeout → Error Workflow</text>
+  <g class="badge"><circle cx="350" cy="270" r="13"/><text x="350" y="276">5</text></g>
+
+  <rect x="675" y="270" width="305" height="120" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="697" y="294" font-size="15" class="t h">Supervisor (AI Agent)</text>
+  <text x="697" y="316" font-size="14" class="t">lê o laudo do Agente 1</text>
+  <text x="697" y="336" font-size="14" class="t">ferramenta query_support_policy</text>
+  <text x="697" y="356" font-size="14" class="t">decide se o Agente 2 age</text>
+  <text x="697" y="376" font-size="14" class="t">e com qual ação</text>
+  <g class="badge"><circle cx="675" cy="270" r="13"/><text x="675" y="276">8</text></g>
+
+  <rect x="350" y="400" width="305" height="90" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="372" y="424" font-size="15" class="t h">Polling do Agente 2</text>
+  <text x="372" y="446" font-size="14" class="t">mesmo ciclo: POST /run,</text>
+  <text x="372" y="466" font-size="14" class="t">Wait 3 s, GET /status</text>
+
+  <rect x="675" y="400" width="305" height="90" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="697" y="424" font-size="15" class="t h">Roteamento + Merge</text>
+  <text x="697" y="446" font-size="14" class="t">If → aciona ou não o Agente 2</text>
+  <text x="697" y="466" font-size="14" class="t">Merge junta as 2 respostas</text>
+  <g class="badge"><circle cx="675" cy="400" r="13"/><text x="675" y="406">7</text></g>
+
+  <rect x="350" y="500" width="630" height="58" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="365" y="523" font-size="15" class="t h">Data Table helpdesk_tickets (dado estruturado)</text>
+  <text x="365" y="545" font-size="14" class="t">status de cada chamado · lido pelo chatbot e pela ferramenta get_ticket_status</text>
+
+  <rect x="350" y="568" width="630" height="88" rx="8" fill="#ffffff" stroke="#fdba74" stroke-width="1.5"/>
+  <text x="365" y="592" font-size="15" class="t h">Sub-workflow de SLA (reutilizável)</text>
+  <text x="365" y="614" font-size="14" class="t">Crítica 30 min · Alta 120 · Média 480 · Baixa 1440</text>
+  <text x="365" y="636" font-size="14" class="t">calcula prazo limite e equipe responsável</text>
+
+  <!-- Setas n8n ↔ Agente 1 -->
+  <line x1="1000" y1="322" x2="1076" y2="322" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1078" y1="347" x2="1004" y2="347" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1040" y="314" class="lbl" text-anchor="middle">/run</text>
+  <text x="1040" y="365" class="lbl" text-anchor="middle">/status</text>
+
+  <!-- get_ticket_status lê a tabela de chamados -->
+  <path d="M1080,425 H1046 V529 H984" fill="none" stroke="#2563eb" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arr)"/>
+  <text x="1036" y="478" class="lbl" text-anchor="middle" transform="rotate(-90 1036 478)">status do chamado</text>
+
+  <!-- Agente 1 -->
+  <rect x="1080" y="110" width="490" height="330" rx="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2.5"/>
+  <text x="1095" y="142" font-size="20" class="t h">Agente 1 · Triagem N1 (:8001)</text>
+  <g class="badge"><circle cx="1515" cy="134" r="15"/><text x="1515" y="140">1</text></g>
+  <g class="badge"><circle cx="1550" cy="134" r="15"/><text x="1550" y="140">4</text></g>
+  <text x="1095" y="170" font-size="15" class="t">OpenAI Agents SDK: Agent + Runner</text>
+  <text x="1095" y="191" font-size="15" class="t">laudo validado (Pydantic, output_type)</text>
+  <text x="1095" y="217" font-size="15" class="t">Guardrail contra prompt injection</text>
+  <text x="1095" y="238" font-size="15" class="t">Hook PreToolUse em toda ferramenta</text>
+  <text x="1095" y="265" font-size="15" class="t h">4 ferramentas (somente leitura):</text>
+  <text x="1095" y="286" font-size="14" class="s">check_system_status · lookup_user_account</text>
+  <text x="1095" y="306" font-size="14" class="s">query_troubleshooting_kb · get_ticket_status</text>
+  <g class="badge"><circle cx="1104" cy="329" r="11"/><text x="1104" y="334" style="font-size:13px">3</text></g>
+  <text x="1122" y="334" font-size="15" class="t">RAG: embeddings, chunks, limiar 0.63</text>
+  <g class="badge"><circle cx="1104" cy="358" r="11"/><text x="1104" y="363" style="font-size:13px">2</text></g>
+  <text x="1122" y="363" font-size="15" class="t">Memória: SQLiteSession por sessão</text>
+  <text x="1095" y="394" font-size="15" class="t">Trace: cada ferramenta, args e resultado</text>
+  <text x="1095" y="415" font-size="14" class="s">(GET /trace · tests/trace.py)</text>
+
+  <!-- ⑥ MCP -->
+  <rect x="1080" y="450" width="490" height="64" rx="12" fill="#eef2ff" stroke="#4f46e5" stroke-width="2"/>
+  <text x="1105" y="476" font-size="15" class="t h">Servidor MCP (FastMCP · @mcp.tool)</text>
+  <text x="1105" y="498" font-size="14" class="s">as 4 ferramentas do Agente 1, schemas Pydantic de E/S</text>
+  <g class="badge"><circle cx="1080" cy="450" r="13"/><text x="1080" y="456">6</text></g>
+
+  <!-- Setas n8n ↔ Agente 2 -->
+  <line x1="1000" y1="612" x2="1076" y2="612" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1078" y1="637" x2="1004" y2="637" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1040" y="604" class="lbl" text-anchor="middle">/run</text>
+  <text x="1040" y="655" class="lbl" text-anchor="middle">/status</text>
+
+  <!-- Agente 2 -->
+  <rect x="1080" y="530" width="490" height="190" rx="14" fill="#f0fdf4" stroke="#16a34a" stroke-width="2.5"/>
+  <text x="1095" y="562" font-size="20" class="t h">Agente 2 · Remediação N2 (:8002)</text>
+  <g class="badge"><circle cx="1515" cy="554" r="15"/><text x="1515" y="560">1</text></g>
+  <g class="badge"><circle cx="1550" cy="554" r="15"/><text x="1550" y="560">4</text></g>
+  <text x="1095" y="591" font-size="15" class="t">Política em código (plan_actions):</text>
+  <text x="1095" y="612" font-size="15" class="t">a IA não decide ações privilegiadas</text>
+  <text x="1095" y="640" font-size="15" class="t">Ações: desbloquear conta · failover</text>
+  <text x="1095" y="661" font-size="15" class="t">de VPN · abrir incidente com SLA</text>
+  <text x="1095" y="688" font-size="15" class="t">Hook PostToolUse: hash SHA-256</text>
+  <text x="1095" y="709" font-size="14" class="s">a IA só escreve o resumo</text>
+
+  <!-- Error Workflow -->
+  <line x1="665" y1="670" x2="665" y2="688" stroke="#dc2626" stroke-width="2" marker-end="url(#arrRed)"/>
+  <text x="675" y="684" class="lbl">falha</text>
+  <rect x="330" y="690" width="670" height="90" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2.5"/>
+  <text x="350" y="718" font-size="17" class="t h">Error Workflow (Error Trigger)</text>
+  <text x="350" y="742" font-size="15" class="t">qualquer falha de agente → alerta com agente, ticket e erro</text>
+  <text x="350" y="764" font-size="15" class="t">→ Discord + Data Table helpdesk_alerts</text>
+  <line x1="330" y1="735" x2="293" y2="735" stroke="#dc2626" stroke-width="2" marker-end="url(#arrRed)"/>
+
+  <!-- Discord -->
+  <rect x="30" y="690" width="260" height="90" rx="14" fill="#fef2f2" stroke="#dc2626" stroke-width="2"/>
+  <text x="160" y="727" font-size="18" class="t h" text-anchor="middle">Discord</text>
+  <text x="160" y="752" font-size="15" class="t" text-anchor="middle">#helpdesk-alertas</text>
+
+  <!-- Dados -->
+  <rect x="30" y="800" width="560" height="155" rx="14" fill="#f8fafc" stroke="#475569" stroke-width="2.5"/>
+  <text x="50" y="831" font-size="18" class="t h">DADO ESTRUTURADO</text>
+  <text x="50" y="859" font-size="15" class="t">active_directory.json: contas, bloqueio, grupos</text>
+  <text x="50" y="883" font-size="15" class="t">system_status.json: VPN, folha, e-mail, ERP</text>
+  <text x="50" y="907" font-size="15" class="t">Data Table helpdesk_tickets: chamados</text>
+  <text x="50" y="935" font-size="15" class="s">→ busca exata por chave (e-mail, serviço, nº)</text>
+
+  <rect x="610" y="800" width="560" height="155" rx="14" fill="#fffbeb" stroke="#b45309" stroke-width="2.5"/>
+  <text x="630" y="831" font-size="18" class="t h">DADO NÃO ESTRUTURADO</text>
+  <text x="630" y="859" font-size="15" class="t">agent1/kb/*.md: artigos KB-101 a KB-104</text>
+  <text x="630" y="883" font-size="15" class="t">manuais KB-201 (VPN) e KB-202 (Contas)</text>
+  <text x="630" y="907" font-size="15" class="t">divididos em chunks por seção → embeddings</text>
+  <text x="630" y="935" font-size="15" class="s">→ busca por significado; devolve a seção inteira</text>
+
+  <rect x="1190" y="800" width="380" height="155" rx="14" fill="#faf5ff" stroke="#7c3aed" stroke-width="2.5"/>
+  <text x="1210" y="831" font-size="18" class="t h">Proxy 9Router (:20128)</text>
+  <text x="1210" y="859" font-size="15" class="t">LLM: AG-DPS-CLAUDE-SONNET</text>
+  <text x="1210" y="883" font-size="15" class="t">Embeddings: gemini-embedding-001</text>
+  <text x="1210" y="907" font-size="15" class="t">usado pelos 2 agentes e pelo</text>
+  <text x="1210" y="931" font-size="15" class="t">Supervisor do n8n</text>
+
+  <!-- Rodapé -->
+  <text x="30" y="985" font-size="14" class="s">Componentes do Slide 8: 1 agentes Python · 2 memória · 3 RAG · 4 APIs REST · 5 n8n assíncrono · 6 MCP · 7 orquestração e Merge · 8 Supervisor · 9 gatilho (chatbot)</text>
+</svg>

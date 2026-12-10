@@ -27,11 +27,14 @@ import os
 import unicodedata
 from typing import Any, Dict, Optional
 
+import httpx
+
 from agent1.hooks.pre_tool_validator import pre_tool_use_hook
 from agent1.models import (
     KBSearchResult,
     KnowledgeArticle,
     SystemStatus,
+    TicketStatusResult,
     UserAccountResult,
     normalize_corporate_email,
 )
@@ -142,6 +145,47 @@ def query_troubleshooting_kb_impl(query: str, top_k: int = 2) -> KBSearchResult:
     )
 
 
+# Tabela de chamados (DADO ESTRUTURADO): Data Table `helpdesk_tickets` do n8n, lida pelo
+# webhook de consulta de status — o mesmo endpoint que o chatbot usa. É uma leitura de dados,
+# não uma chamada ao Agente 2: os agentes continuam sem se conhecer.
+TICKETS_STATUS_URL = os.getenv("N8N_STATUS_URL", "http://localhost:5678/webhook/helpdesk-status")
+_TICKET_STATUS_MAP = {"processing": "EM_ANDAMENTO", "done": "CONCLUIDO", "error": "COM_ERRO"}
+
+
+def get_ticket_status_impl(ticket_ref: str) -> TicketStatusResult:
+    allowed, reason, args = pre_tool_use_hook("get_ticket_status", {"ticket_ref": ticket_ref})
+    if not allowed:
+        return TicketStatusResult(ticket_ref=str(ticket_ref), found=False, status="NEGADO_PELO_HOOK", message=reason)
+    ref = args["ticket_ref"]
+    try:
+        resp = httpx.get(TICKETS_STATUS_URL, params={"ticket_id": ref}, timeout=8.0)
+        data = resp.json()
+    except Exception as exc:  # noqa: BLE001 - falha explícita, nunca resultado inventado
+        return TicketStatusResult(ticket_ref=ref, found=False, status="INDISPONIVEL",
+                                  message=f"Tabela de chamados indisponível: {type(exc).__name__}")
+    if resp.status_code == 404 or data.get("status") == "not_found":
+        return TicketStatusResult(ticket_ref=ref, found=False, status="NAO_ENCONTRADO",
+                                  message=f"Nenhum chamado com o número {ref}. Confira o número informado.")
+    result = data.get("result") or {}
+    triage = result.get("triage_n1") or {}
+    remediation = result.get("remediation_n2") or {}
+    sla = result.get("subworkflow_sla") or {}
+    actions = ", ".join(f"{a.get('action_name')}: {a.get('status')}" for a in remediation.get("actions_executed", []))
+    team = remediation.get("escalation_team") or (sla.get("assigned_team") if triage.get("requires_human_escalation") else None)
+    return TicketStatusResult(
+        ticket_ref=ref, found=True,
+        status=_TICKET_STATUS_MAP.get(data.get("status"), "EM_ANDAMENTO"),
+        ticket_id=data.get("ticket_id"), stage=data.get("stage"),
+        opened_at=data.get("created_at"), completed_at=data.get("completed_at"),
+        summary=triage.get("ticket_summary"), category=triage.get("category"), severity=triage.get("severity"),
+        assigned_team=team,
+        sla_target_minutes=sla.get("sla_target_minutes") if team else None,
+        sla_deadline=sla.get("sla_deadline_iso") if team else None,
+        remediation=actions or ("não acionado" if remediation.get("skipped") else None),
+        message=data.get("error") or "",
+    )
+
+
 # ---------------------------------------------------------------------------
 # Wrappers públicos (string JSON) — expostos ao modelo via @function_tool
 # ---------------------------------------------------------------------------
@@ -170,7 +214,8 @@ def lookup_user_account(user_email: str) -> str:
 
 def query_troubleshooting_kb(query: str) -> str:
     """
-    Busca semantica (embeddings + cosseno) nos procedimentos da Base de Conhecimento (KB-101 a KB-104).
+    Busca semantica (embeddings + cosseno) nos procedimentos da Base de Conhecimento
+    (artigos KB-10x e manuais KB-20x divididos em secoes).
 
     Args:
         query: Descricao curta do sintoma em portugues (ex.: 'erro 403 folha conta bloqueada').
@@ -178,17 +223,31 @@ def query_troubleshooting_kb(query: str) -> str:
     return query_troubleshooting_kb_impl(query).model_dump_json()
 
 
+def get_ticket_status(ticket_ref: str) -> str:
+    """
+    Consulta o andamento de um chamado JA ABERTO na tabela de chamados (situacao, etapa, equipe,
+    prazo de atendimento e o que foi feito).
+
+    Args:
+        ticket_ref: Numero do chamado como o colaborador informou: completo (TCK-20261208-220637-2159)
+            ou so o numero final ('#2159' ou '2159'). Use apenas quando o colaborador perguntar pelo
+            status/andamento de um chamado.
+    """
+    return get_ticket_status_impl(ticket_ref).model_dump_json()
+
+
 if HAS_AGENTS_SDK:
     HELP_DESK_TOOLS = [
         function_tool(check_system_status),
         function_tool(lookup_user_account),
         function_tool(query_troubleshooting_kb),
+        function_tool(get_ticket_status),
     ]
 else:
-    HELP_DESK_TOOLS = [check_system_status, lookup_user_account, query_troubleshooting_kb]
+    HELP_DESK_TOOLS = [check_system_status, lookup_user_account, query_troubleshooting_kb, get_ticket_status]
 
 __all__ = [
-    "check_system_status", "lookup_user_account", "query_troubleshooting_kb",
-    "check_system_status_impl", "lookup_user_account_impl", "query_troubleshooting_kb_impl",
+    "check_system_status", "lookup_user_account", "query_troubleshooting_kb", "get_ticket_status",
+    "check_system_status_impl", "lookup_user_account_impl", "query_troubleshooting_kb_impl", "get_ticket_status_impl",
     "HELP_DESK_TOOLS", "resolve_service_key", "json",
 ]

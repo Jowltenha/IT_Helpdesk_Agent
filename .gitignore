@@ -42,6 +42,8 @@ C:*
 relatorios/ROTEIRO_VIDEO_*.md
 # Guia pessoal de estudo para a apresentação (material de apoio)
 relatorios/GUIA_ESTUDO_*.md
+# Roteiro pessoal do pitch final (material de apoio)
+relatorios/ROTEIRO_PITCH_*.md
 
 # Arquivos gerados automaticamente pelo Chainlit ao iniciar
 .chainlit/

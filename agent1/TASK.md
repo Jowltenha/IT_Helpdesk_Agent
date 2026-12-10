@@ -13,6 +13,7 @@
 | T4 | Manter memória da conversa por sessão | Automática dentro de T1 | Histórico em `agent1_sessions.db` |
 | T5 | Informar o estado de uma tarefa assíncrona | `GET /status/{task_id}` | `TaskStatusResponse` |
 | T6 | Servir as ferramentas de diagnóstico via MCP | `python -m agent1.mcp.server` | Ver [`TOOLS.md`](TOOLS.md) §5 |
+| T7 | Informar o status de um chamado já aberto | Pergunta no chat com o número (`#2159` ou `TCK-…`) | `user_message` com situação, equipe e prazo (ferramenta `get_ticket_status`) |
 
 ---
 
@@ -109,3 +110,12 @@
 | **Input** | Requisições MCP `tools/list` e `tools/call` (stdio ou streamable-http) |
 | **Output** | `structuredContent` validado pelos mesmos modelos Pydantic das tools (`SystemStatus`, `UserAccountResult`, `KBSearchResult`) |
 | **Contrato** | [`TOOLS.md`](TOOLS.md) §5 |
+
+## T7: Status de um chamado já aberto
+
+| | |
+| :--- | :--- |
+| **Input** | Pergunta em texto livre com o número do chamado, completo ou só o final. Ex.: *"Como configurar a VPN no Linux e qual o status do meu chamado #2159?"* |
+| **Processo** | O agente chama `get_ticket_status("#2159")`. O hook valida o formato, e a ferramenta lê a tabela de chamados `helpdesk_tickets` pelo webhook de status do n8n (ver [`TOOLS.md`](TOOLS.md) §3b). Consulta pura: `category="Outros"`, `severity="Baixa"`, sem escalonamento, e o Supervisor não aciona o Agente 2. |
+| **Output (real, 10/12)** | `user_message`: "Seu chamado #2159 (erro na folha de pagamento) aparece como concluído pela equipe de acessos. Para a VPN no Linux: 1) Instale o cliente… 2) Baixe empresa-vpn.ovpn…" · ferramentas `get_ticket_status`, `query_troubleshooting_kb` |
+| **Número inexistente** | "Não encontrei esse número de chamado; confira o número." O agente nunca inventa um status. |

@@ -1,7 +1,7 @@
 {
   "embedding_model": "gemini-embedding-001",
   "dimensions": 1536,
-  "indexed_chunks": 14,
+  "indexed_chunks": 15,
   "relevant": [
     {
       "query": "vpn caindo home office",
@@ -13,7 +13,7 @@
       ],
       "top1": "KB-201#1",
       "section": "1. Visão geral",
-      "score": 0.657,
+      "score": 0.651,
       "correct": true
     },
     {
@@ -34,7 +34,7 @@
       ],
       "top1": "KB-201#3",
       "section": "3. A VPN não conecta",
-      "score": 0.794,
+      "score": 0.795,
       "correct": true
     },
     {
@@ -44,7 +44,7 @@
       ],
       "top1": "KB-201#2",
       "section": "2. Instalação e primeiro acesso",
-      "score": 0.695,
+      "score": 0.697,
       "correct": true
     },
     {
@@ -111,6 +111,16 @@
       "section": "2. Regras de senha",
       "score": 0.732,
       "correct": true
+    },
+    {
+      "query": "como configurar a VPN no Linux",
+      "expected": [
+        "KB-201#6"
+      ],
+      "top1": "KB-201#6",
+      "section": "6. Configurar a VPN no Linux",
+      "score": 0.756,
+      "correct": true
     }
   ],
   "irrelevant": [
@@ -121,8 +131,8 @@
     },
     {
       "query": "como pedir ferias no RH",
-      "top1": "KB-101#1",
-      "score": 0.536
+      "top1": "KB-201#2",
+      "score": 0.538
     },
     {
       "query": "quero trocar meu mouse por um sem fio",
@@ -137,13 +147,13 @@
     {
       "query": "excel travando ao abrir planilha grande",
       "top1": "KB-201#4",
-      "score": 0.563
+      "score": 0.562
     }
   ],
   "summary": {
-    "relevant_min": 0.657,
+    "relevant_min": 0.651,
     "irrelevant_max": 0.598,
-    "chosen_threshold": 0.63,
+    "chosen_threshold": 0.62,
     "top1_accuracy": 1.0
   }
 }

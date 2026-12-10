@@ -1,240 +1,183 @@
-# Contrato de Integracao e Especificacao de APIs REST (TP3)
+> 🔗 **Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent
 
-Este documento especifica o contrato oficial de comunicacao HTTP/REST dos dois agentes desenvolvidos no TP3 (**Agent 1: Triagem de TI N1** e **Agent 2: Auto-Remediacao e Despacho N2**), os schemas Pydantic v2 associados, o ciclo de vida dos estados assincronos e o modelo arquitetural de orquestracao desacoplada via **n8n** para o TP4.
+# Contrato de Integração: APIs REST dos agentes e orquestração no n8n (versão final)
 
----
+Este documento define como os sistemas consumidores (o **n8n** e, em contingência, o **chatbot**) conversam com os dois agentes:
+- endereços, autenticação, schemas Pydantic de entrada e saída;
+- ciclo de vida assíncrono e códigos de erro;
+- como o n8n encadeia as chamadas.
 
-## 1. Visao Geral dos Servicos e Portas
+Os detalhes internos de cada agente estão nos contratos próprios: [`agent1/AGENTS.md`](../agent1/AGENTS.md), [`agent1/TOOLS.md`](../agent1/TOOLS.md), [`agent2/AGENTS.md`](../agent2/AGENTS.md) e [`agent2/TOOLS.md`](../agent2/TOOLS.md).
 
-Ambos os microservicos sao implementados sobre **FastAPI** e operam de maneira 100% independente em portas distintas:
-
-| Servico | Porta Local | Responsabilidade Tecnica | Modulo Principal |
-| :--- | :---: | :--- | :--- |
-| **Agent 1 (Triage)** | `8001` | Triagem inicial, classificacao de severidade, inferencia de categoria, CoT e decisao de escalonamento. | `agent1/app.py` |
-| **Agent 2 (Remediation)** | `8002` | Execucao tecnica de acoes corretivas (Active Directory, VPN) e despacho formal de chamados com SLA. | `agent2/app.py` |
+> **Histórico:** a primeira versão deste contrato é do TP3. Desta para aquela, mudaram: autenticação `X-API-Key` (TP5), `GET /trace` (TP5), campo `user_message` (TP5), contrato de entrada estrito do Agente 2 (TP5) e o fluxo assíncrono completo no n8n (correção do TP4).
 
 ---
 
-## 2. Contrato de API - Agent 1: Triagem de TI N1 (Porta 8001)
+## 1. Serviços
 
-### 2.1 Endpoint: `POST /run`
-- **Metodo:** `POST`
-- **URL:** `http://localhost:8001/run`
-- **Status de Resposta:** `202 Accepted`
-- **Headers:** `Content-Type: application/json`
+| Serviço | Porta | Responsabilidade | Implementação |
+| :--- | :-: | :--- | :--- |
+| **Agente 1, Triagem N1** | `8001` | Entende o chamado em linguagem natural, consulta ferramentas e dados, devolve o laudo | `agent1/app.py` (FastAPI) |
+| **Agente 2, Remediação N2** | `8002` | Executa ações privilegiadas a partir de dados estruturados (política em código) | `agent2/app.py` (FastAPI) |
 
-#### Schema de Entrada (`RunRequest` - Pydantic):
-```json
-{
-  "type": "object",
-  "required": ["user_prompt"],
-  "properties": {
-    "user_prompt": {
-      "type": "string",
-      "description": "Texto em linguagem natural contendo a descricao do chamado pelo usuario.",
-      "example": "Nao consigo acessar a folha de pagamento. Erro 403. E-mail maria.souza@empresa.com. Urgente ate 17h."
-    },
-    "session_id": {
-      "type": "string",
-      "default": "default_session",
-      "description": "Identificador da sessao para manutencao da memoria SQLite.",
-      "example": "session_corp_maria_01"
-    }
-  }
-}
+Do container do n8n, os agentes são acessados por `http://local:8001` e `http://local:8002`, porque o host `local` aponta para a máquina real. Esses endereços ficam na Data Table `helpdesk_config`, e não no workflow.
+
+## 2. Regras comuns aos dois agentes
+
+| Regra | Detalhe |
+| :--- | :--- |
+| **Assíncrono** | `POST /run` responde **202 Accepted** na hora, com um `task_id`. O processamento roda em `BackgroundTasks`, e o resultado é consultado por polling em `GET /status/{task_id}`. |
+| **Autenticação** | Cabeçalho **`X-API-Key`** obrigatório em `/run`, `/status` e `/trace`. Valor em `AGENT1_API_TOKEN` / `AGENT2_API_TOKEN` (`.env`). No n8n, fica nas credenciais *Helpdesk Agent N - X-API-Key*. |
+| **Validação** | Corpo validado por Pydantic v2. Entrada inválida → **422** com o campo e o motivo. |
+| **Timeout** | Cada tarefa tem no máximo 100 s. Depois disso, vira `status=error` com `AGENT1_TIMEOUT` / `AGENT2_TIMEOUT`. |
+| **Sem resposta inventada** | Falha vira `status=error` com a mensagem real. Nunca há resultado simulado. |
+| **Saúde** | `GET /health` sem autenticação: versão, versão do prompt, se a autenticação está ativa e tarefas em andamento. |
+
+**Ciclo de vida de uma tarefa:**
+
+```
+POST /run ──202──► pending ──► done   (result preenchido)
+                         └───► error  (error preenchido: exceção, timeout ou falha do LLM)
 ```
 
-#### Schema de Saida Imediata (`TaskInitiatedResponse`):
-```json
-{
-  "task_id": "task_4f8a12e39b7c",
-  "status": "pending",
-  "message": "Chamado recebido com sucesso. Processamento de triagem iniciado em background."
-}
-```
+**Códigos HTTP:**
+
+| Código | Quando |
+| :-: | :--- |
+| `202` | Tarefa aceita (`POST /run`) |
+| `200` | Consulta de status ou trace |
+| `401` | `X-API-Key` ausente ou inválida |
+| `404` | `task_id` inexistente |
+| `422` | Corpo fora do contrato (ex.: e-mail externo no Agente 2) |
 
 ---
 
-### 2.2 Endpoint: `GET /status/{task_id}`
-- **Metodo:** `GET`
-- **URL:** `http://localhost:8001/status/{task_id}`
-- **Status de Resposta:** `200 OK` (ou `404 Not Found` caso o ID nao exista)
+## 3. Agente 1: Triagem N1 (`:8001`)
 
-#### Estados Possiveis da Tarefa:
-- `pending`: A tarefa esta em execucao pelo runner assincrono (BackgroundTasks).
-- `done`: Execucao finalizada com sucesso. Campo `result` contem o payload tipado.
-- `error`: Falha durante o processamento. Campo `error` contem detalhes da excecao.
+### 3.1 `POST /run`
 
-#### Schema de Saida Concluida (`TaskStatusResponse` com `HelpdeskResponse`):
+**Entrada (`RunRequest`):**
+
+| Campo | Tipo | Regra |
+| :--- | :--- | :--- |
+| `user_prompt` | string | obrigatório, 3–4000 caracteres |
+| `session_id` | string | opcional (padrão `default_session`), `^[A-Za-z0-9_.:-]+$`. Chave da memória `SQLiteSession`. |
+
+```json
+{ "user_prompt": "Não consigo acessar a folha de pagamento, erro 403. maria.souza@empresa.com", "session_id": "user_session_a1b2c3" }
+```
+
+**Saída (202, `TaskInitiatedResponse`):**
+```json
+{ "task_id": "task_07c5cf322d50", "status": "pending", "message": "Chamado recebido com sucesso. ..." }
+```
+
+### 3.2 `GET /status/{task_id}`
+
+**Saída (`TaskStatusResponse`):** `{task_id, status, created_at, completed_at, result, error}`. Quando `status=done`, o `result` é um **`HelpdeskResponse`**. Exemplo real, da execução `task_07c5cf322d50`:
+
 ```json
 {
-  "task_id": "task_4f8a12e39b7c",
-  "status": "done",
-  "created_at": "2026-10-19T14:10:00Z",
-  "completed_at": "2026-10-19T14:10:02Z",
-  "result": {
-    "ticket_summary": "Erro de acesso 403 por bloqueio de conta no AD",
-    "category": "Acessos/Senhas",
-    "severity": "Alta",
-    "recommended_action": "Solicitar desbloqueio da conta maria.souza@empresa.com no Active Directory e validar pertenca ao grupo Folha_Pagamento_Admin.",
-    "requires_human_escalation": true,
-    "reasoning_steps": [
-      "Identificado sintoma de erro 403 e urgencia operacional (prazo de fechamento as 17h).",
-      "Ferramenta check_system_status consultada: servico de folha operacional sem degradacao.",
-      "Ferramenta lookup_user_account retornou account_locked=True para o e-mail da colaboradora.",
-      "Artigo procedural KB-101 indica que conta bloqueada exige intervencao de suporte N2."
-    ],
-    "tools_invoked": [
-      "check_system_status",
-      "lookup_user_account",
-      "query_troubleshooting_kb"
-    ],
-    "confidence_score": 0.98
-  },
-  "error": null
+  "user_message": "Sua conta está bloqueada, e foi isso que causou o erro ao abrir a folha de pagamento. O sistema da folha está funcionando normalmente. Um técnico da equipe de suporte vai entrar em contato…",
+  "ticket_summary": "Erro 403 na folha de pagamento, conta bloqueada",
+  "category": "Acessos/Senhas",
+  "severity": "Alta",
+  "recommended_action": "1. Encaminhar ao N2 para redefinição da conta bloqueada… 2. Confirmar a identidade da colaboradora…",
+  "requires_human_escalation": true,
+  "user_email": "maria.souza@empresa.com",
+  "reasoning_steps": ["…4 etapas…"],
+  "tools_invoked": ["check_system_status", "lookup_user_account", "query_troubleshooting_kb"],
+  "security_flags": [],
+  "confidence_score": 0.92
 }
 ```
+
+| Campo | Para quem | Origem |
+| :--- | :--- | :--- |
+| `user_message` | **Colaborador** (único texto mostrado no chatbot) | IA, sem jargão, cortada em 600 caracteres |
+| `category` / `severity` | n8n, Supervisor, Agente 2 | IA, validada por `Literal` |
+| `requires_human_escalation` | Supervisor e Agente 2 | IA, ou forçado pelo código se houver prompt injection |
+| `recommended_action` | Equipe de TI | IA |
+| `user_email` | Agente 2 | **código** (extraído do texto; só `@empresa.com`) |
+| `tools_invoked`, `security_flags` | Auditoria | **código** |
+
+### 3.3 `GET /trace/{task_id}`
+
+Devolve a linha do `execution_log.jsonl` daquela execução, com o **caminho completo**:
+1. **`1_guardrail`**: padrões de prompt injection;
+2. **`2_rag_context`**: chunks mais parecidos, similaridade e quais foram usados;
+3. **`3_agent_steps`**: chamadas ao modelo e **cada ferramenta, com argumentos, resultado e tempo**;
+4. **`4_structured_output`**: texto bruto do modelo e resultado da validação Pydantic;
+5. **`5_system_adjustments`**: o que o código corrigiu.
+
+Também disponível pelo botão "Como cheguei nesta resposta" do chatbot e por `python tests/trace.py --run <task_id>`.
 
 ---
 
-## 3. Contrato de API - Agent 2: Auto-Remediacao e Despacho N2 (Porta 8002)
+## 4. Agente 2: Remediação N2 (`:8002`)
 
-### 3.1 Endpoint: `POST /run`
-- **Metodo:** `POST`
-- **URL:** `http://localhost:8002/run`
-- **Status de Resposta:** `202 Accepted`
-- **Headers:** `Content-Type: application/json`
+### 4.1 `POST /run`
 
-#### Schema de Entrada (`RemediationRequest` - Pydantic):
+**Entrada (`RemediationRequest`):** dados **estruturados** do laudo, nunca o texto livre do usuário.
+
+| Campo | Tipo | Regra |
+| :--- | :--- | :--- |
+| `ticket_id` | string | obrigatório, `^[A-Za-z0-9_.:-]+$` |
+| `user_email` | string \| null | se informado, precisa ser `@empresa.com` (senão **422**) |
+| `category` | enum | `Hardware`, `Software`, `Redes/VPN`, `Acessos/Senhas`, `Outros` |
+| `severity` | enum | `Baixa`, `Media`, `Alta`, `Critica` (acentos normalizados) |
+| `recommended_action` | string | **informativo**: não aciona nenhuma ação |
+| `requires_human_escalation` | bool | se `true`, o Agente 2 só abre incidente |
+| `action_type` | enum \| null | `UNLOCK_ACCOUNT`, `VPN_FAILOVER`, `DISPATCH_INCIDENT`, `AUTO_DETECT` (decisão do Supervisor) |
+
+**Idempotência:** o mesmo `ticket_id` enviado de novo devolve a tarefa já existente. O `retryOnFail` do n8n não duplica ações.
+
+### 4.2 `GET /status/{task_id}`
+
+Quando `status=done`, o `result` é um **`RemediationResponse`**:
+
 ```json
 {
-  "type": "object",
-  "required": ["ticket_id", "user_email", "category", "severity", "recommended_action"],
-  "properties": {
-    "ticket_id": {
-      "type": "string",
-      "description": "Identificador unico do chamado triado.",
-      "example": "TCK-40301-BR"
-    },
-    "user_email": {
-      "type": "string",
-      "description": "E-mail corporativo do colaborador alvo da acao.",
-      "example": "maria.souza@empresa.com"
-    },
-    "category": {
-      "type": "string",
-      "description": "Categoria determinada na triagem.",
-      "example": "Acessos/Senhas"
-    },
-    "severity": {
-      "type": "string",
-      "description": "Nivel de severidade do chamado (Baixa, Media, Alta, Critica).",
-      "example": "Alta"
-    },
-    "recommended_action": {
-      "type": "string",
-      "description": "Descricao da acao tecnica a ser executada.",
-      "example": "Solicitar desbloqueio da conta no Active Directory para liberacao da folha."
-    },
-    "requires_human_escalation": {
-      "type": "boolean",
-      "default": false,
-      "description": "Indica se requer despacho complementar para plantonista N2."
-    },
-    "action_type": {
-      "type": "string",
-      "enum": ["UNLOCK_ACCOUNT", "VPN_FAILOVER", "DISPATCH_INCIDENT", "AUTO_DETECT"],
-      "default": "AUTO_DETECT"
-    }
-  }
+  "remediation_id": "REM-6CBF6D35",
+  "ticket_id": "TCK-20261208-220637-2159",
+  "status": "ESCALATED",
+  "planned_actions": ["DISPATCH_INCIDENT"],
+  "actions_executed": [{"action_name": "dispatch_sla_incident", "target": "N2 Acessos e Identidade", "status": "DISPATCHED",
+                        "message": "Incidente INC-202612-B5D699 criado para N2 Acessos e Identidade. SLA: 120 min.", "timestamp": "…"}],
+  "sla_target_minutes": 120,
+  "audit_trail": ["POLICY: Triagem exige intervenção humana…", "ITSM_DISPATCH[DISPATCHED]: INC-202612-B5D699 SLA: 120min", "HOOK_POST_TOOL: SEC-666AEB1E7DC3FC58"],
+  "resolution_summary": "…",
+  "summary_source": "llm",
+  "escalation_team": "N2 Acessos e Identidade"
 }
 ```
 
-#### Schema de Saida Imediata (`TaskInitiatedResponse`):
-```json
-{
-  "task_id": "rem_task_9c8b7a6f5e4d",
-  "status": "pending",
-  "message": "Operacao de remediacao registrada com sucesso. Execucao iniciada em background."
-}
-```
+`status` geral: `SUCCESS`, `PARTIAL`, `ESCALATED` (houve incidente) ou `REJECTED` (todas as ações recusadas).
 
 ---
 
-### 3.2 Endpoint: `GET /status/{task_id}`
-- **Metodo:** `GET`
-- **URL:** `http://localhost:8002/status/{task_id}`
-- **Status de Resposta:** `200 OK` (ou `404 Not Found`)
+## 5. Orquestração no n8n
 
-#### Schema de Saida Concluida (`TaskStatusResponse` com `RemediationResponse`):
-```json
-{
-  "task_id": "rem_task_9c8b7a6f5e4d",
-  "status": "done",
-  "created_at": "2026-10-19T14:12:00Z",
-  "completed_at": "2026-10-19T14:12:01Z",
-  "result": {
-    "remediation_id": "REM-7B91C2D4",
-    "ticket_id": "TCK-40301-BR",
-    "status": "SUCCESS",
-    "actions_executed": [
-      {
-        "action_name": "unlock_user_account",
-        "target": "maria.souza@empresa.com",
-        "status": "SUCCESS",
-        "message": "Conta de Maria Souza desbloqueada com sucesso no Active Directory.",
-        "timestamp": "2026-10-19T14:12:01Z"
-      }
-    ],
-    "sla_target_minutes": 15,
-    "audit_trail": [
-      "AD_UNLOCK: AUDIT-AD-4E82F1 - maria.souza@empresa.com"
-    ],
-    "resolution_summary": "Conta corporativa maria.souza@empresa.com desbloqueada e ativa no Active Directory.",
-    "escalation_team": null
-  },
-  "error": null
-}
-```
-
----
-
-## 4. Orquestracao Deterministica no n8n para o TP4 (Sem Chamadas Diretas)
-
-### 4.1 Principio do Desacoplamento Absoluto
-O **Agent 1** e o **Agent 2** foram concebidos como projetos e microservicos totalmente desacoplados:
-- O código do Agent 1 **não importa, não conhece e não chama** o Agent 2.
-- O código do Agent 2 **não importa, não conhece e não chama** o Agent 1.
-- Nenhum dos agentes compartilha banco de dados relacional (`agent1_sessions.db` é exclusivo do Agent 1).
-
-### 4.2 Arquitetura do Workflow no n8n (TP4):
+Os agentes **não se chamam**. Toda a integração é feita pelo workflow *TP5 - Orquestracao Multi-Agente (Helpdesk) com Error Handling* ([`workflows/`](../workflows/)).
 
 ```
-       [Gatilho do Usuário / Webhook n8n]
-                       │
-                       ▼
-        [HTTP POST http://localhost:8001/run] (Agent 1 - Triagem N1)
-                       │ (Recebe 202 com task_id)
-                       ▼
-      [HTTP GET http://localhost:8001/status/{task_id}] (Polling)
-                       │
-                       ▼
-            [n8n Conditional Switch]
-           /                         \
-  (Auto-Remediável / AD / VPN)     (Sem Ação Automática)
-          │                                  │
-          ▼                                  ▼
-[HTTP POST http://localhost:8002/run]      [Notifica Colaborador]
-       (Agent 2 - Remediação)
-          │ (Recebe 202 com rem_task_id)
-          ▼
-[HTTP GET http://localhost:8002/status/{rem_task_id}]
-          │
-          ▼
-[Gera Relatório de Atendimento & Envia Slack / E-mail]
+Chatbot ─POST /webhook/helpdesk-triage-tp4─► n8n: registra chamado (helpdesk_tickets) ─► responde 202 + ticket_id
+                                               │
+                                               ├─ Agente 1: POST /run → [Wait 3 s → GET /status]* até done   (X-API-Key)
+                                               ├─ Supervisor (AI Agent): decide se o Agente 2 age e com qual action_type
+                                               ├─ Agente 2: POST /run → [Wait 3 s → GET /status]* até done   (X-API-Key)
+                                               ├─ Merge (Agente 1 + Agente 2) → Sub-workflow de SLA → grava status=done
+                                               └─ erro/timeout → status=error → Stop and Error → Error Workflow → Discord
+Chatbot ─GET /webhook/helpdesk-status?ticket_id=…─► situação do chamado (aceita TCK-… ou só o número final, ex. 2159)
 ```
 
-### 4.3 Vantagens da Abordagem Mediada pelo n8n:
-1. **Seguranca e Governanca:** Nenhuma alteracao no Active Directory pode ocorrer sem que o orquestrador valide a saida da triagem e registre o log de auditoria.
-2. **Escalabilidade Independente:** Se a demanda de triagem for 10x maior que a de remediadores de conta, o Agent 1 pode ser escalado horizontalmente sem impactar o Agent 2.
-3. **Resiliencia e Retry:** Caso a chamada ao Agent 2 sofra um erro transitorio de rede, o proprio n8n gerencia politicas de retentativa com backoff exponencial, sem travar a thread de triagem do Agent 1.
+| Webhook do n8n | Método | Uso |
+| :--- | :-: | :--- |
+| `/webhook/helpdesk-triage-tp4` | POST | Abrir chamado. Corpo `{user_prompt, session_id}` → 202 `{ticket_id, status: "processing", status_endpoint}` |
+| `/webhook/helpdesk-status` | GET | Situação do chamado: `processing`, `done` (com `result`), `error` ou `not_found` (404). Usado pelo chatbot e pela ferramenta `get_ticket_status` do Agente 1. |
+| `/webhook/helpdesk-alerts` | GET | Últimos 5 alertas do Error Workflow |
+
+**Por que mediar pelo n8n:**
+- **Governança:** nenhuma ação no AD acontece sem passar pela triagem, pelo Supervisor e pela política do Agente 2.
+- **Resiliência:** retry, limite de polling e Error Workflow ficam num lugar só.
+- **Independência:** cada agente sobe, cai e evolui sozinho. O cenário regressivo RT-06 derruba o Agente 2 de propósito, e o restante continua funcionando.

@@ -26,6 +26,7 @@ RELEVANT = [
     ("esqueci minha senha do outlook", {"KB-104#1", "KB-202#3"}),
     ("minha conta foi bloqueada depois de errar a senha", {"KB-202#4", "KB-104#1"}),
     ("qual o tamanho mínimo da senha", {"KB-202#2"}),
+    ("como configurar a VPN no Linux", {"KB-201#6"}),
 ]
 IRRELEVANT = [
     "impressora do terceiro andar sem toner",

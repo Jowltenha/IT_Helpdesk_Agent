@@ -107,7 +107,7 @@ def test_mcp_server_lists_tools_with_pydantic_schemas():
     from agent1.mcp.server import mcp
     tools = asyncio.run(mcp.list_tools())
     names = {t.name for t in tools}
-    assert names == {"check_system_status", "lookup_user_account", "query_troubleshooting_kb"}
+    assert names == {"check_system_status", "lookup_user_account", "query_troubleshooting_kb", "get_ticket_status"}
     for t in tools:
         assert t.outputSchema is not None, f"{t.name} sem schema de saída"
         assert t.annotations.readOnlyHint is True
@@ -160,7 +160,8 @@ def test_manual_is_split_into_section_chunks():
     from agent1.rag import KB_DOCUMENTS, build_chunks
     chunks = build_chunks(KB_DOCUMENTS)
     vpn = [c for c in chunks if c["id"] == "KB-201"]
-    assert [c["chunk_id"] for c in vpn] == ["KB-201#1", "KB-201#2", "KB-201#3", "KB-201#4", "KB-201#5"]
+    assert [c["chunk_id"] for c in vpn] == ["KB-201#1", "KB-201#2", "KB-201#3", "KB-201#4", "KB-201#5", "KB-201#6"]
+    assert vpn[5]["section"] == "6. Configurar a VPN no Linux"
     assert vpn[3]["section"] == "4. A VPN cai ou fica lenta" and "BR-SA-02" in vpn[3]["section_text"]
     assert [c["chunk_id"] for c in chunks if c["id"] == "KB-104"] == ["KB-104#1"]
 
@@ -205,3 +206,68 @@ def test_trace_hooks_record_tool_calls():
     call, result = hooks.steps
     assert call["arguments"] == {"user_email": "maria.souza@empresa.com"}
     assert result["result"]["account_locked"] is True and result["duration_ms"] is not None
+
+
+# ---------------- Apresentação final: status do chamado (tabela de chamados) ----------------
+@pytest.mark.parametrize("ref,expected", [
+    ("TCK-20261208-220637-2159", "TCK-20261208-220637-2159"),
+    ("tck-20261208-220637-2159", "TCK-20261208-220637-2159"),
+    ("#2159", "2159"), ("2159", "2159"), ("# 4521", "4521"),
+    ("abc", None), ("2159; rm -rf /", None), ("", None),
+])
+def test_normalize_ticket_ref(ref, expected):
+    from agent1.hooks.pre_tool_validator import normalize_ticket_ref
+    assert normalize_ticket_ref(ref) == expected
+
+
+class _FakeResp:
+    def __init__(self, status_code, data):
+        self.status_code, self._data = status_code, data
+
+    def json(self):
+        return self._data
+
+
+def test_get_ticket_status_found(monkeypatch):
+    from agent1 import tools
+    data = {"ticket_id": "TCK-20261208-220637-2159", "status": "done", "stage": "completed",
+            "created_at": "2026-12-09T01:06:37Z", "completed_at": "2026-12-09T01:07:02Z",
+            "result": {"triage_n1": {"ticket_summary": "Conta bloqueada", "category": "Acessos/Senhas",
+                                     "severity": "Alta", "requires_human_escalation": True},
+                       "remediation_n2": {"escalation_team": "N2 Acessos e Identidade",
+                                          "actions_executed": [{"action_name": "dispatch_sla_incident", "status": "DISPATCHED"}]},
+                       "subworkflow_sla": {"sla_target_minutes": 120, "sla_deadline_iso": "2026-12-09T03:07:00Z"}}}
+    seen = {}
+
+    def fake_get(url, params, timeout):
+        seen.update(params)
+        return _FakeResp(200, data)
+    monkeypatch.setattr(tools.httpx, "get", fake_get)
+    out = json.loads(tools.get_ticket_status("#2159"))
+    assert seen["ticket_id"] == "2159"
+    assert out["found"] is True and out["status"] == "CONCLUIDO"
+    assert out["assigned_team"] == "N2 Acessos e Identidade" and out["sla_target_minutes"] == 120
+    assert out["remediation"] == "dispatch_sla_incident: DISPATCHED"
+
+
+def test_get_ticket_status_not_found_and_unavailable(monkeypatch):
+    from agent1 import tools
+    monkeypatch.setattr(tools.httpx, "get", lambda url, params, timeout: _FakeResp(404, {"status": "not_found"}))
+    assert json.loads(tools.get_ticket_status("4521"))["status"] == "NAO_ENCONTRADO"
+
+    def boom(url, params, timeout):
+        raise ConnectionError("n8n fora do ar")
+    monkeypatch.setattr(tools.httpx, "get", boom)
+    out = json.loads(tools.get_ticket_status("4521"))
+    assert out["status"] == "INDISPONIVEL" and out["found"] is False
+
+
+def test_get_ticket_status_blocked_by_hook():
+    out = json.loads(__import__("agent1.tools", fromlist=["x"]).get_ticket_status("4521; DROP TABLE"))
+    assert out["status"] == "NEGADO_PELO_HOOK"
+
+
+def test_linux_section_in_vpn_manual():
+    from agent1.rag import KB_DOCUMENTS, build_chunks
+    linux = [c for c in build_chunks(KB_DOCUMENTS) if c["chunk_id"] == "KB-201#6"]
+    assert linux and "network-manager-openvpn" in linux[0]["section_text"]

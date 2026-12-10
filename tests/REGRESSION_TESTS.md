@@ -14,7 +14,8 @@
 - `regression_20261122T192649Z.json`: execução final.
 - `regression_20261122T211546Z.json`: RT-06 repetido depois de configurar o webhook real do Discord. Alerta `ALR-MWSC6SK9` entregue no canal `#helpdesk-alertas` com `notified_channel = discord_OK`.
 - `regression_20261204T104500Z.json`: depois de mover a KB para Markdown e os dados para JSON, 6/6.
-- **`regression_20261209T011425Z.json`: depois do feedback do professor (dez/2026), 6/6 com 40/40 *must* e 6/6 *should*.** A suíte ganhou checagens da mensagem ao colaborador (seção 5).
+- **`regression_20261209T011425Z.json`: depois do feedback do professor (dez/2026), 6/6 com 40/40 *must* e 6/6 *should*.**
+- **`regression_20261210T213812Z.json`: preparação da apresentação final (ferramenta `get_ticket_status`, seção Linux no manual da VPN, nova regra do Supervisor), 6/6 com 40/40 *must* e 6/6 *should*.** A suíte ganhou checagens da mensagem ao colaborador (seção 5).
 
 ---
 
@@ -38,9 +39,9 @@
   python tests/run_regression.py --with-outage   # inclui RT-06 (derruba e religa o Agente 2)
   ```
 - **Pré-requisitos:** proxy 9Router `:20128`, Agente 1 `:8001`, Agente 2 `:8002`, n8n `:5678` com os workflows TP5 publicados.
-- **Testes unitários complementares (sem LLM, 69 casos, ~8 s):**
+- **Testes unitários complementares (sem LLM, 81 casos, ~8 s):**
   ```bash
-  python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 42 + 27
+  python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 54 + 27
   ```
 
 ---

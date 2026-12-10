@@ -26,6 +26,44 @@ Este repositório contém a implementação do **Sistema de Agentes Inteligentes
 
 ---
 
+## ✅ Rubrica → onde está no projeto
+
+| # | Item da rubrica | Evidência |
+| :-: | :--- | :--- |
+| **1** | **Primeiro componente: prompts estruturados e SDK Python** | |
+| 1.1 | Agente com `Agent`, `Runner` e `instructions` | [`agent1/runner.py`](agent1/runner.py): `Agent(instructions=SYSTEM_INSTRUCTION…)`, `Runner.run` |
+| 1.2 | Prompt com anatomia definida | `SYSTEM_INSTRUCTION` (papel, segurança, ferramentas, raciocínio, política, mensagem ao colaborador, formato); [`prompts/prompt_helpdesk.md`](prompts/prompt_helpdesk.md) (anatomia do TP1) |
+| 1.3 | Saída JSON com `output_type` | `output_type=MarkdownTolerantOutputSchema(HelpdeskResponse)` em [`agent1/runner.py`](agent1/runner.py); modelo em [`agent1/models.py`](agent1/models.py) |
+| 1.4 | Decisões de design justificadas | [`spec/especificacao_projeto.md`](spec/especificacao_projeto.md); retrospectiva no [`relatório do TP5`](relatorios/RELATORIO_TECNICO_TP5.md) §7 |
+| **2** | **Ferramentas, raciocínio encadeado e memória** | |
+| 2.1 | Ferramentas Python para dados externos | [`agent1/tools.py`](agent1/tools.py): `check_system_status`, `lookup_user_account`, `query_troubleshooting_kb`, `get_ticket_status` |
+| 2.2 | Pipeline de raciocínio encadeado | [`prompts/prompt_chaining.py`](prompts/prompt_chaining.py) (4 etapas, Least-to-Most) e as 4 etapas de `reasoning_steps` no Agente 1 |
+| 2.3 | Saídas tipadas com Pydantic | [`agent1/models.py`](agent1/models.py), [`agent2/models.py`](agent2/models.py) (`Literal`, validadores) |
+| 2.4 | Memória com `SQLiteSession` | [`agent1/runner.py`](agent1/runner.py) (`SQLiteSession(session_id, db_path)`), [`agent1/memory.py`](agent1/memory.py) |
+| 2.5 | Avaliação com critérios documentados | [`evaluation/`](evaluation/): benchmark A/B, [`final_prompt_evaluation.md`](evaluation/final_prompt_evaluation.md), [`reflection_log.md`](evaluation/reflection_log.md) |
+| **3** | **FastAPI e contrato inicial** | |
+| 3.1 | Ferramentas para dado estruturado e não estruturado | Estruturado: [`agent1/data/*.json`](agent1/data/) + tabela de chamados do n8n. Não estruturado: [`agent1/kb/*.md`](agent1/kb/) via RAG com chunks ([`agent1/rag.py`](agent1/rag.py)) |
+| 3.2 | Raciocínio encadeado para fluxos complexos | Agente 1 → Supervisor → Agente 2 → SLA, cada etapa com entrada e saída tipadas |
+| 3.3 | Pydantic em múltiplas etapas | `HelpdeskResponse` → `RemediationRequest`/`RemediationResponse` → schemas MCP ([`agent1/mcp/server.py`](agent1/mcp/server.py)) |
+| 3.4 | Sessões contínuas com `SQLiteSession` | Um `session_id` por conversa no chatbot ([`chatbot/app.py`](chatbot/app.py)) |
+| 3.5 | Reavaliação continuada com critérios formais | [`tests/REGRESSION_TESTS.md`](tests/REGRESSION_TESTS.md) (6 cenários, 40 asserções *must*), calibração do RAG ([`tests/calibrate_rag.py`](tests/calibrate_rag.py)) |
+| 3.6 | Diagrama de arquitetura com justificativas | [`diagrama_arquitetura_final.svg`](diagrama_arquitetura_final.svg) e [`integration/api_contract.md`](integration/api_contract.md) §5 |
+| **4** | **n8n, contratos, skills e hooks** | |
+| 4.1 | Endpoints `POST /run` e `GET /status` | [`agent1/app.py`](agent1/app.py), [`agent2/app.py`](agent2/app.py) |
+| 4.2 | `BackgroundTasks` (sem bloquear a API) | `background_tasks.add_task(...)` nos dois `app.py`; `/run` responde 202 na hora |
+| 4.3 | Avaliação das iterações de prompt | Prompt v1 → v6 registrado em [`agent1/CLAUDE.md`](agent1/CLAUDE.md) (camada 5) e no [`relatório do TP5`](relatorios/RELATORIO_TECNICO_TP5.md) §1 e §9 |
+| 4.4 | `CLAUDE.md` e artefatos Markdown | [`CLAUDE.md`](CLAUDE.md), [`agent1/CLAUDE.md`](agent1/CLAUDE.md), [`agent2/CLAUDE.md`](agent2/CLAUDE.md), `AGENTS.md`, `TASK.md`, `TOOLS.md` |
+| 4.5 | Contrato formal da API | [`integration/api_contract.md`](integration/api_contract.md), [`agent1/TOOLS.md`](agent1/TOOLS.md), [`agent2/TOOLS.md`](agent2/TOOLS.md) |
+| **5** | **MCP, testes e observabilidade** | |
+| 5.1 | n8n com nó HTTP e polling de status | [`workflows/tp5_main_orchestration_workflow.json`](workflows/tp5_main_orchestration_workflow.json): `POST /run` → `Wait 3 s` → `GET /status` → `Switch` |
+| 5.2 | `SKILL.md` com frontmatter YAML | [`agent1/SKILL.md`](agent1/SKILL.md), [`agent2/SKILL.md`](agent2/SKILL.md) |
+| 5.3 | Subagentes com frontmatter e contexto isolado | [`agent1/subagents/kb_researcher.md`](agent1/subagents/kb_researcher.md), [`agent2/subagents/sla_auditor.md`](agent2/subagents/sla_auditor.md) |
+| 5.4 | Hooks de ciclo de vida | [`agent1/hooks/pre_tool_validator.py`](agent1/hooks/pre_tool_validator.py) (PreToolUse), [`agent2/hooks/post_tool_auditor.py`](agent2/hooks/post_tool_auditor.py) (PostToolUse) |
+| 5.5 | Sub-workflow reutilizável no n8n | [`workflows/tp5_subworkflow_sla_calculator.json`](workflows/tp5_subworkflow_sla_calculator.json) |
+| 5.6 | Arquitetura final, contratos, diagrama e execução ao vivo | [`diagrama_arquitetura_final.svg`](diagrama_arquitetura_final.svg), contratos acima, demonstração pelo chatbot com pergunta estruturada e não estruturada, [`tests/REGRESSION_TESTS.md`](tests/REGRESSION_TESTS.md) |
+
+---
+
 ## 🏛️ Matriz dos 9 Componentes da Arquitetura (Slide 8)
 
 | #Req | Componente do Sistema | Implementação no Projeto | Responsabilidade Técnica |
@@ -35,20 +73,20 @@ Este repositório contém a implementação do **Sistema de Agentes Inteligentes
 | **3** | **RAG por Embeddings Vetoriais** | `agent1/rag.py` | Busca semântica densa com similaridade de cosseno para recuperação de procedimentos SOP da Base de Conhecimento. |
 | **4** | **APIs REST dos 2 agentes (`/run` e `/status`)** | `agent1/app.py` & `agent2/app.py` | FastAPI assíncrono: `POST /run` (retorna `202 Accepted` com `task_id` imediato) e `GET /status/{task_id}` com `BackgroundTasks`. |
 | **5** | **Workflow n8n com invocação assíncrona & polling** | `workflows/tp5_main_orchestration_workflow.json` | O webhook responde `202 + ticket_id` imediatamente (sem esperar os agentes); em segundo plano, cada agente tem laço `Wait 3s → GET /status → Switch` que volta ao Wait enquanto `pending`; o Merge recebe as respostas dos dois agentes; o status fica consultável em `GET /webhook/helpdesk-status`. |
-| **6** | **Servidor MCP expondo ferramentas de agente** | `agent1/mcp/server.py` | FastMCP com `@mcp.tool()` e schemas Pydantic de entrada e saída expondo `check_system_status`, `lookup_user_account` e `query_troubleshooting_kb` (contrato em `agent1/TOOLS.md` §5). |
+| **6** | **Servidor MCP expondo ferramentas de agente** | `agent1/mcp/server.py` | FastMCP com `@mcp.tool()` e schemas Pydantic de entrada e saída expondo `check_system_status`, `lookup_user_account`, `query_troubleshooting_kb` e `get_ticket_status` (contrato em `agent1/TOOLS.md` §5). |
 | **7** | **Orquestração dos dois agentes no n8n** | `workflows/` | Roteamento condicional (If/Switch) que analisa o laudo do Agente 1, aciona o Agente 2 e executa o merge dos dados. |
 | **8** | **Terceiro agente dentro do n8n (Agent node)** | Nó de Agente LLM no n8n | Agente cognitivo encarregado de classificar se o incidente exige intervenção e coordenar o merge dos pareceres. |
 | **9** | **Gatilho (trigger) único que dispara o n8n** | `chatbot/app.py` | **Chatbot Corporativo Web (Chainlit)** conectado via Webhook HTTP ao n8n, mantendo `session_id` persistente. |
 
 ---
 
-## 🖼️ Diagrama de Arquitetura dos 9 Componentes
+## 🖼️ Diagrama de Arquitetura (versão final)
 
-A arquitetura do sistema e o fluxo de dados entre os 9 componentes são ilustrados no diagrama oficial abaixo:
+A arquitetura final, com os 9 componentes do Slide 8 numerados e o que foi acrescentado no TP5 (Error Workflow, X-API-Key, chunks no RAG, trace e status do chamado):
 
-![Diagrama de Arquitetura dos 9 Componentes](diagrama_arquitetura_9_componentes.svg)
+![Diagrama de Arquitetura Final](diagrama_arquitetura_final.svg)
 
-*Para abrir a visualização em alta definição no navegador, abra [`visualizar_diagrama.html`](visualizar_diagrama.html).*
+*O diagrama anterior (TP4), [`diagrama_arquitetura_9_componentes.svg`](diagrama_arquitetura_9_componentes.svg), fica como histórico.*
 
 ---
 
@@ -68,7 +106,7 @@ IT_Helpdesk_Agent/
 │   ├── security.py                 # Autenticação X-API-Key (TP5)
 │   ├── mcp/server.py               # Servidor MCP FastMCP + schemas Pydantic (#Req 6, TP5)
 │   ├── mcp/client_demo.py          # Prova de integração MCP (cliente + Agents SDK)
-│   ├── test_agent1_unit.py         # 42 testes offline (pytest) — TP5
+│   ├── test_agent1_unit.py         # 54 testes offline (pytest) — TP5
 │   ├── TASK.md · TOOLS.md          # Contratos formais de tarefas e ferramentas (TP5)
 │   ├── settings.json               # Governança formal: políticas allow, deny, ask e hooks
 │   ├── SKILL.md                    # Skill reutilizável: active-directory-diagnostics

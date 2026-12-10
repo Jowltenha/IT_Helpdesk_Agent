@@ -9,13 +9,13 @@
 | Campo | Valor |
 | :--- | :--- |
 | Nome | `IT_Helpdesk_N1_Agent` |
-| Versão | API `1.1.0` · prompt `v5-tp5` |
+| Versão | API `1.1.0` · prompt `v6-tp5` |
 | Serviço | FastAPI, porta **8001** (`uvicorn agent1.app:app --port 8001`) |
 | Framework | OpenAI Agents SDK (`Agent`, `Runner`, `@function_tool`, `output_type`, `SQLiteSession`) |
 | Modelo | `AG-DPS-CLAUDE-SONNET` via `MODEL_NAME` (era `ag/claude-sonnet-4-6` até a cota esgotar em 22/11; troca só no `.env`), proxy 9Router, `temperature=0.1`, `max_turns=8` |
 | Embeddings (RAG) | `gemini-embedding-001`, 1536 dimensões, cosseno, chunks por seção, limiar 0.63 |
 | Memória | `agents.memory.SQLiteSession` em `agent1/agent1_sessions.db`, indexada por `session_id` |
-| MCP | `python -m agent1.mcp.server` expõe as 3 ferramentas (ver `TOOLS.md` §5) |
+| MCP | `python -m agent1.mcp.server` expõe as 4 ferramentas (ver `TOOLS.md` §5) |
 | Responsável | João Pedro Barboza |
 
 ---
@@ -31,7 +31,7 @@ O Agente 1 **diagnostica e classifica** chamados de TI escritos em linguagem nat
 - raciocínio em 4 etapas;
 - evidências das ferramentas.
 
-É um agente **somente leitura**: consulta a monitoria, o Active Directory e a Base de Conhecimento, mas **não altera** nada.
+É um agente **somente leitura**: consulta a monitoria, o Active Directory, a Base de Conhecimento e a tabela de chamados (status de um chamado já aberto, ferramenta `get_ticket_status`), mas **não altera** nada.
 
 ## 2. Comportamento esperado
 
@@ -96,5 +96,5 @@ O schema completo do `HelpdeskResponse` está em [`TASK.md`](TASK.md) §T1.
 - **Skill:** [`SKILL.md`](SKILL.md) (`active-directory-diagnostics`).
 - **Subagente:** [`subagents/kb_researcher.md`](subagents/kb_researcher.md), com isolamento de contexto para pesquisa de SOPs.
 - **Testes:**
-  - `python -m pytest agent1/test_agent1_unit.py` (42 casos, sem LLM);
+  - `python -m pytest agent1/test_agent1_unit.py` (54 casos, sem LLM);
   - `python agent1/test_agent1_api.py` (ciclo HTTP com LLM).

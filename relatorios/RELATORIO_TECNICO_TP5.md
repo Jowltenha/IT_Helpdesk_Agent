@@ -401,7 +401,7 @@ uvicorn agent2.app:app --host 0.0.0.0 --port 8002
 python chatbot/run_chainlit.py run chatbot/app.py -w      # http://localhost:8000
 
 # 3. Testes
-python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 69 testes offline
+python -m pytest agent1/test_agent1_unit.py agent2/test_agent2_unit.py -q   # 81 testes offline
 python agent1/hooks/test_hook.py && python agent2/hooks/test_hook.py        # hooks
 python tests/run_regression.py --with-outage                                # 6 cenários ponta a ponta via n8n
 python tests/trace.py --last 5                                               # trace das últimas triagens
@@ -497,3 +497,25 @@ Na apresentação ao professor, vieram três pedidos. Todos foram implementados,
 | Regressão ponta a ponta via n8n | **6/6**, 40/40 *must*, 6/6 *should* ([`regression_20261209T011425Z.json`](../tests/results/regression_20261209T011425Z.json)) |
 | RT-06 (queda do Agente 2) repetido | 3/3 depois da correção |
 | Calibração do RAG com chunks | top-1 10/10, limiar 0.63 |
+
+### 9.5 Preparação da apresentação final: a pergunta de exemplo da disciplina
+
+Os slides da disciplina usam, para o cenário "Suporte de TI", a pergunta *"Como configurar a VPN no Linux e qual o status do meu chamado #4521?"*. O dado não estruturado é a base de conhecimento, e o dado estruturado é a **tabela de chamados**. O sistema não respondia nenhuma das duas partes. O que foi feito:
+
+| Mudança | Onde |
+| :--- | :--- |
+| Seção **"Configurar a VPN no Linux"** no manual da VPN (novo chunk `KB-201#6`, similaridade 0.78 para a pergunta) | [`agent1/kb/KB-201.md`](../agent1/kb/KB-201.md) |
+| Ferramenta **`get_ticket_status`**: lê a tabela de chamados `helpdesk_tickets` pelo webhook de status do n8n. Aceita `TCK-…` ou só o número (`#2159`); também exposta no servidor MCP | [`agent1/tools.py`](../agent1/tools.py), [`agent1/TOOLS.md`](../agent1/TOOLS.md) §3b |
+| Webhook de status aceita o número final e recusa curingas (`%` → "não encontrado") | workflow principal, nó *Buscar Chamado na Tabela* |
+| **Supervisor:** dúvida de "como fazer" ou consulta de status (severidade Baixa, sem escalonamento) não aciona o Agente 2. Antes, "como configuro a VPN no Linux?" abria um incidente sem necessidade | nó *Agente Supervisor (n8n)* |
+| Diagrama de arquitetura final e contrato de integração atualizados | [`diagrama_arquitetura_final.svg`](../diagrama_arquitetura_final.svg), [`integration/api_contract.md`](../integration/api_contract.md) |
+
+**As duas perguntas de exemplo do pitch (execução real pelo n8n, 10/12):**
+
+| Tipo | Pergunta | Resposta do sistema |
+| :--- | :--- | :--- |
+| Estruturada | "A conta do joao.silva@empresa.com está bloqueada? E o sistema da folha de pagamento está funcionando?" | "A conta de joao.silva@empresa.com não está bloqueada. O sistema da folha de pagamento está funcionando normalmente, sem instabilidades. Se aparecer algum erro ao acessar, limpe o cache e os cookies do navegador e tente de novo. Se continuar, abra um chamado com a mensagem de erro." |
+| Não estruturada | "Como eu configuro a VPN da empresa no Linux?" | "Para configurar a VPN no Linux: 1) Instale com 'sudo apt install openvpn network-manager-openvpn-gnome' (Fedora: 'sudo dnf install openvpn NetworkManager-openvpn-gnome'). 2) Baixe o perfil empresa-vpn.ovpn em software.empresa.com. 3) Importe em Configurações > Rede > VPN > Importar de arquivo. 4) Entre com seu e-mail e senha da empresa e aprove no app de autenticação." |
+
+**Verificação:** 81 testes unitários (54 + 27); regressão ponta a ponta 6/6 com 40/40 *must* ([`regression_20261210T213812Z.json`](../tests/results/regression_20261210T213812Z.json)); calibração do RAG com 15 chunks, top-1 em 11/11.
+

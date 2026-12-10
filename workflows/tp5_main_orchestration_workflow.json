@@ -15,7 +15,7 @@
       "typeVersion": 2.2,
       "position": [
         0,
-        432
+        336
       ],
       "webhookId": "533d9b59-2fb0-4592-b360-92eb116ed9d8"
     },
@@ -56,8 +56,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        224,
-        432
+        288,
+        464
       ]
     },
     {
@@ -170,8 +170,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        448,
-        432
+        512,
+        464
       ]
     },
     {
@@ -187,8 +187,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        672,
-        432
+        736,
+        464
       ]
     },
     {
@@ -209,19 +209,19 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1008,
-        432
+        752,
+        336
       ],
-      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "hdAgent1ApiKey01",
           "name": "Helpdesk Agent 1 - X-API-Key"
         }
       },
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 2000
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -254,8 +254,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3824,
-        640
+        3520,
+        496
       ]
     },
     {
@@ -267,8 +267,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1120,
-        352
+        976,
+        256
       ],
       "webhookId": "92a1d619-67ed-4b51-bcc2-c0bbfc70a4d2"
     },
@@ -291,18 +291,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1344,
-        272
+        1200,
+        176
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "hdAgent1ApiKey01",
           "name": "Helpdesk Agent 1 - X-API-Key"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 1000
+      }
     },
     {
       "parameters": {
@@ -374,8 +374,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1568,
-        336
+        1424,
+        240
       ]
     },
     {
@@ -493,18 +493,18 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        1792,
-        224
+        1648,
+        176
       ],
       "alwaysOutputData": true
     },
     {
       "parameters": {
         "promptType": "define",
-        "text": "=Laudo do Agente 1 (Triagem N1):\n- Categoria: {{ $('Consultar Status Agente 1').last().json.result.category }}\n- Severidade: {{ $('Consultar Status Agente 1').last().json.result.severity }}\n- Requer escalonamento humano: {{ $('Consultar Status Agente 1').last().json.result.requires_human_escalation }}\n- Acao recomendada: {{ $('Consultar Status Agente 1').last().json.result.recommended_action }}\n\nDecida se o Agente 2 deve executar remediacao automatica.",
+        "text": "=Laudo do Agente 1 (Triagem N1):\n- Resumo: {{ $('Consultar Status Agente 1').last().json.result.ticket_summary }}\n- Categoria: {{ $('Consultar Status Agente 1').last().json.result.category }}\n- Severidade: {{ $('Consultar Status Agente 1').last().json.result.severity }}\n- Requer escalonamento humano: {{ $('Consultar Status Agente 1').last().json.result.requires_human_escalation }}\n- Acao recomendada: {{ $('Consultar Status Agente 1').last().json.result.recommended_action }}\n\nDecida se o Agente 2 deve executar remediacao automatica.",
         "hasOutputParser": true,
         "options": {
-          "systemMessage": "Voce e o Agente Supervisor do pipeline de suporte de TI no n8n. Sua decisao define se o Agente 2 (Remediacao N2 / Despacho ITSM) sera acionado. Antes de decidir, SEMPRE chame a ferramenta query_support_policy passando a categoria do chamado. Regras, nesta ordem: (1) Se o laudo exigir escalonamento humano (requires_human_escalation = true): should_remediate=true e target_action=DISPATCH_INCIDENT, pois o Agente 2 abre o incidente ITSM para a equipe N2. (2) Senao, se a politica permitir remediacao automatica: should_remediate=true e target_action igual ao allowed_action da politica (UNLOCK_ACCOUNT ou VPN_FAILOVER). (3) Caso contrario: should_remediate=false e target_action=NONE. Escreva audit_comment em portugues, em uma frase curta e natural explicando a decisao para um analista de TI; NAO cite numeros de regras nem nomes de campos tecnicos."
+          "systemMessage": "Voce e o Agente Supervisor do pipeline de suporte de TI no n8n. Sua decisao define se o Agente 2 (Remediacao N2 / Despacho ITSM) sera acionado. Antes de decidir, SEMPRE chame a ferramenta query_support_policy passando a categoria do chamado. Regras, nesta ordem: (1) Se o laudo exigir escalonamento humano (requires_human_escalation = true): should_remediate=true e target_action=DISPATCH_INCIDENT, pois o Agente 2 abre o incidente ITSM para a equipe N2. (2) Senao, se a severidade for Baixa, o colaborador so pediu orientacao ou informacao (como fazer algo, autoatendimento ou o status de um chamado) e nao ha nada para corrigir: should_remediate=false e target_action=NONE. (3) Senao, se a politica permitir remediacao automatica: should_remediate=true e target_action igual ao allowed_action da politica (UNLOCK_ACCOUNT ou VPN_FAILOVER). (4) Caso contrario: should_remediate=false e target_action=NONE. Escreva audit_comment em portugues, em uma frase curta e natural explicando a decisao para um analista de TI; NAO cite numeros de regras nem nomes de campos tecnicos."
         }
       },
       "id": "56b91121-d64a-40a5-b83b-9713e00d79b1",
@@ -512,8 +512,8 @@
       "type": "@n8n/n8n-nodes-langchain.agent",
       "typeVersion": 3.1,
       "position": [
-        2080,
-        224
+        1936,
+        144
       ],
       "onError": "continueRegularOutput"
     },
@@ -534,8 +534,8 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.3,
       "position": [
-        2016,
-        448
+        1880,
+        360
       ],
       "credentials": {
         "openAiApi": {
@@ -554,8 +554,8 @@
       "type": "@n8n/n8n-nodes-langchain.toolCode",
       "typeVersion": 1.3,
       "position": [
-        2144,
-        448
+        2008,
+        360
       ]
     },
     {
@@ -567,8 +567,8 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2272,
-        448
+        2136,
+        360
       ]
     },
     {
@@ -599,8 +599,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        2480,
-        224
+        2336,
+        144
       ]
     },
     {
@@ -621,19 +621,19 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2704,
-        160
+        2560,
+        144
       ],
-      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "hdAgent2ApiKey01",
           "name": "Helpdesk Agent 2 - X-API-Key"
         }
       },
-      "retryOnFail": true,
-      "maxTries": 2,
-      "waitBetweenTries": 2000
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -672,8 +672,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        4048,
-        352
+        4272,
+        608
       ]
     },
     {
@@ -685,7 +685,7 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        2928,
+        2784,
         80
       ],
       "webhookId": "895b2c2a-c54f-4ccc-ba9b-f098bdf87cec"
@@ -709,18 +709,18 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        3152,
+        3008,
         0
       ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
       "credentials": {
         "httpHeaderAuth": {
           "id": "hdAgent2ApiKey01",
           "name": "Helpdesk Agent 2 - X-API-Key"
         }
-      },
-      "retryOnFail": true,
-      "maxTries": 3,
-      "waitBetweenTries": 1000
+      }
     },
     {
       "parameters": {
@@ -792,7 +792,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        3376,
+        3232,
         64
       ]
     },
@@ -813,8 +813,8 @@
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1.4,
       "position": [
-        4272,
-        352
+        4496,
+        608
       ]
     },
     {
@@ -826,8 +826,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        4496,
-        352
+        4720,
+        608
       ]
     },
     {
@@ -948,8 +948,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        4720,
-        352
+        4944,
+        608
       ]
     },
     {
@@ -1070,8 +1070,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        4048,
-        640
+        3744,
+        496
       ]
     },
     {
@@ -1086,7 +1086,7 @@
       "typeVersion": 2.2,
       "position": [
         0,
-        688
+        1072
       ],
       "webhookId": "947d1a1d-3f60-4611-a5f3-f25cfed4b5a3"
     },
@@ -1104,7 +1104,8 @@
           "conditions": [
             {
               "keyName": "ticket_id",
-              "keyValue": "={{ $json.query?.ticket_id ?? '' }}"
+              "condition": "like",
+              "keyValue": "={{ (() => { const q = String($json.query?.ticket_id ?? '').replace('#', '').trim(); if (/^\\d{1,9}$/.test(q)) return '%-' + q; if (/^TCK-\\d{8}-\\d{6}-\\d{1,9}$/i.test(q)) return q.toUpperCase(); return 'NAO-EXISTE'; })() }}"
             }
           ]
         },
@@ -1115,8 +1116,8 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1.1,
       "position": [
-        224,
-        688
+        288,
+        1072
       ],
       "alwaysOutputData": true
     },
@@ -1133,8 +1134,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        448,
-        688
+        512,
+        1072
       ]
     },
     {
@@ -1168,8 +1169,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2480,
-        640
+        3616,
+        736
       ]
     },
     {
@@ -1203,8 +1204,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        3600,
-        64
+        3616,
+        32
       ]
     },
     {
@@ -1238,8 +1239,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2928,
-        320
+        3616,
+        544
       ]
     },
     {
@@ -1255,21 +1256,12 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.2,
       "position": [
-        3824,
-        352
+        4048,
+        608
       ]
     },
     {
-      "id": "81ee68aa-f1d4-453e-b15e-58df1a33b5e4",
-      "name": "Carregar Configuracao (helpdesk_config)",
-      "type": "n8n-nodes-base.dataTable",
-      "typeVersion": 1.1,
-      "position": [
-        784,
-        432
-      ],
       "parameters": {
-        "resource": "row",
         "operation": "get",
         "dataTableId": {
           "__rl": true,
@@ -1278,36 +1270,41 @@
           "cachedResultName": "helpdesk_config"
         },
         "returnAll": true
-      }
+      },
+      "id": "81ee68aa-f1d4-453e-b15e-58df1a33b5e4",
+      "name": "Carregar Configuracao (helpdesk_config)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        464
+      ]
     },
     {
+      "parameters": {
+        "jsCode": "// Converte as linhas key/value da Data Table helpdesk_config em um objeto de configuracao.\n// Defaults garantem que o fluxo funcione mesmo se uma chave estiver ausente.\nconst cfg = { AGENT1_BASE_URL: 'http://local:8001', AGENT2_BASE_URL: 'http://local:8002', POLL_MAX_ATTEMPTS: '40', HTTP_TIMEOUT_MS: '15000' };\nfor (const item of $input.all()) {\n  if (item.json.key && item.json.value !== undefined && item.json.value !== '') cfg[item.json.key] = String(item.json.value);\n}\ncfg.POLL_MAX_ATTEMPTS = Number(cfg.POLL_MAX_ATTEMPTS);\ncfg.HTTP_TIMEOUT_MS = Number(cfg.HTTP_TIMEOUT_MS);\ndelete cfg.DISCORD_WEBHOOK_URL;\nreturn [{ json: cfg }];"
+      },
       "id": "6298bb39-e012-49b9-89aa-91ee87e1471c",
       "name": "Montar Configuracao",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        896,
-        560
-      ],
-      "parameters": {
-        "mode": "runOnceForAllItems",
-        "language": "javaScript",
-        "jsCode": "// Converte as linhas key/value da Data Table helpdesk_config em um objeto de configuracao.\n// Defaults garantem que o fluxo funcione mesmo se uma chave estiver ausente.\nconst cfg = { AGENT1_BASE_URL: 'http://local:8001', AGENT2_BASE_URL: 'http://local:8002', POLL_MAX_ATTEMPTS: '40', HTTP_TIMEOUT_MS: '15000' };\nfor (const item of $input.all()) {\n  if (item.json.key && item.json.value !== undefined && item.json.value !== '') cfg[item.json.key] = String(item.json.value);\n}\ncfg.POLL_MAX_ATTEMPTS = Number(cfg.POLL_MAX_ATTEMPTS);\ncfg.HTTP_TIMEOUT_MS = Number(cfg.HTTP_TIMEOUT_MS);\ndelete cfg.DISCORD_WEBHOOK_URL;\nreturn [{ json: cfg }];"
-      }
+        1184,
+        464
+      ]
     },
     {
+      "parameters": {
+        "errorMessage": "={{ 'AGENT_FAILURE agent=' + $('Preparar Mensagem de Erro').first().json.failed_agent + ' ticket=' + $('Normalizar Chamado').first().json.ticket_id + ' | ' + $('Preparar Mensagem de Erro').first().json.error_message }}"
+      },
       "id": "ef76eb6b-7b63-4daf-a77f-a5a90d3638bf",
       "name": "Falha do Agente -> Error Workflow",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
       "position": [
-        4272,
-        640
-      ],
-      "parameters": {
-        "errorType": "errorMessage",
-        "errorMessage": "={{ 'AGENT_FAILURE agent=' + $('Preparar Mensagem de Erro').first().json.failed_agent + ' ticket=' + $('Normalizar Chamado').first().json.ticket_id + ' | ' + $('Preparar Mensagem de Erro').first().json.error_message }}"
-      }
+        3968,
+        496
+      ]
     }
   ],
   "connections": {

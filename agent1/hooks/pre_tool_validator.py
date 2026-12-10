@@ -78,6 +78,22 @@ def validate_email_format(email: str) -> bool:
     return bool(EMAIL_PATTERN.match(email)) and email.endswith(ALLOWED_EMAIL_DOMAIN)
 
 
+TICKET_FULL_PATTERN = re.compile(r"^TCK-\d{8}-\d{6}-\d{1,9}$", re.I)
+TICKET_NUMBER_PATTERN = re.compile(r"^#?\s*(\d{1,9})$")
+
+
+def normalize_ticket_ref(ref: str):
+    """
+    Aceita o número completo ('TCK-20261208-220637-2159') ou só o número final ('#2159' / '2159'),
+    que é o que o colaborador costuma dizer. Retorna a forma normalizada ou None se inválido.
+    """
+    ref = (ref or "").strip()
+    if TICKET_FULL_PATTERN.match(ref):
+        return ref.upper()
+    m = TICKET_NUMBER_PATTERN.match(ref)
+    return m.group(1) if m else None
+
+
 def sanitize_input_text(text: str) -> str:
     """Remove metacaracteres de shell/injeção."""
     if not text or not isinstance(text, str):
@@ -123,6 +139,15 @@ def pre_tool_use_hook(tool_name: str, tool_args: Dict[str, Any]) -> Tuple[bool, 
         if len(cleaned_query) > MAX_QUERY_LEN:
             cleaned_query = cleaned_query[:MAX_QUERY_LEN]
         sanitized_args["query"] = cleaned_query
+
+    elif tool_name == "get_ticket_status":
+        raw = str(tool_args.get("ticket_ref", "")).strip()
+        if SHELL_METACHARS.search(raw):
+            return deny(f"Bloqueado: referência de chamado '{raw}' contém caracteres de injeção.")
+        normalized = normalize_ticket_ref(raw)
+        if normalized is None:
+            return deny(f"Bloqueado: '{raw}' não é um número de chamado válido (ex.: TCK-20261208-220637-2159 ou #2159).")
+        sanitized_args["ticket_ref"] = normalized
 
     else:
         return deny(f"Bloqueado: ferramenta '{tool_name}' não registrada na política do Agente 1.")

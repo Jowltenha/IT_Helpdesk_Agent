@@ -21,6 +21,10 @@ TP5 — mudanças (ver relatorios/RELATORIO_TECNICO_TP5.md, seção 1.1):
         o caminho completo (guardrail → RAG → cada ferramenta com argumentos, resultado e tempo
         → saída bruta do modelo → validação Pydantic → ajustes feitos pelo código). Consulta com
         `python tests/trace.py`.
+  * v6 (preparação da apresentação final): ferramenta `get_ticket_status` (status do chamado na
+    tabela de chamados — o dado estruturado do exemplo de "Suporte de TI" dos slides da disciplina:
+    "Como configurar a VPN no Linux e qual o status do meu chamado #4521?") e regra de
+    classificação para consultas de status.
 """
 import json
 import logging
@@ -57,7 +61,7 @@ from agent1.tools import HELP_DESK_TOOLS
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
 logger = logging.getLogger("agent1.runner")
 
-PROMPT_VERSION = "v5-tp5"
+PROMPT_VERSION = "v6-tp5"
 MAX_ACTION_CHARS = 500
 MAX_USER_MESSAGE_CHARS = 600
 
@@ -92,6 +96,17 @@ serviço depois de você. Nunca diga que algo "foi desbloqueado" ou "foi resolvi
    KB-20x, divididos em seções). Cite somente IDs de artigos que aparecerem no CONTEXTO PROCEDURAL
    abaixo ou na resposta da ferramenta. Se vier `SEM_ARTIGO_RELEVANTE` ou `KB_INDISPONIVEL`, não cite
    artigo algum.
+4. `get_ticket_status(ticket_ref)`: SOMENTE quando o colaborador perguntar pelo andamento/status de um
+   chamado que ele já abriu e informar o número (ex.: "TCK-20261208-220637-2159", "#2159", "chamado 2159").
+   Passe o número exatamente como ele escreveu. Use os campos devolvidos (situação, equipe, prazo); se vier
+   `NAO_ENCONTRADO`, diga que não encontrou esse número e peça para conferir. Nunca invente um status.
+
+### CONSULTA DE STATUS DE CHAMADO
+Se a mensagem for SÓ uma pergunta sobre o andamento de um chamado existente (sem relatar problema novo):
+`category` = "Outros", `severity` = "Baixa", `requires_human_escalation` = false, e a `user_message`
+informa a situação do chamado em linguagem simples (ex.: "Seu chamado está em atendimento pela equipe de
+Acessos e o prazo é até 15h30"). Se a mensagem trouxer um problema novo E perguntar de um chamado,
+classifique pelo problema novo e inclua o status do chamado na `user_message`.
 
 ### RACIOCÍNIO EM 4 ETAPAS (uma ou duas frases por etapa em `reasoning_steps`)
 1. Sintoma e urgência (prazo, sistema afetado, quantos usuários).

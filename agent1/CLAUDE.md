@@ -20,7 +20,7 @@
 ```
 agent1/
 ├── app.py                 # FastAPI :8001 — POST /run (202), GET /status/{id}, GET /health; X-API-Key; timeout por tarefa
-├── runner.py              # Agents SDK: Agent+Runner+SQLiteSession; SYSTEM_INSTRUCTION (prompt v5-tp5); TraceHooks; guardrail; pós-processamento
+├── runner.py              # Agents SDK: Agent+Runner+SQLiteSession; SYSTEM_INSTRUCTION (prompt v6-tp5); TraceHooks; guardrail; pós-processamento
 ├── models.py              # Pydantic v2: RunRequest, HelpdeskResponse (Literal), SystemStatus, UserAccountResult, KBSearchResult
 ├── tools.py               # *_impl() → modelos Pydantic; wrappers @function_tool → JSON
 ├── rag.py                 # VectorEmbeddingRAG: gemini-embedding-001 (1536d) + cosseno + chunks por seção + limiar 0.63; get_shared_rag()
@@ -31,7 +31,7 @@ agent1/
 ├── mcp/server.py          # FastMCP @mcp.tool() — mesmas tools, schemas Pydantic de entrada/saída
 ├── mcp/client_demo.py     # prova de integração: cliente MCP + Agent do SDK via MCPServerStdio
 ├── hooks/pre_tool_validator.py  # PreToolUse + detect_prompt_injection; auditoria em hooks/hook_audit.log
-├── test_agent1_unit.py    # 42 testes offline (pytest)
+├── test_agent1_unit.py    # 54 testes offline (pytest)
 ├── test_agent1_api.py     # ciclo HTTP com LLM real
 ├── settings.json · SKILL.md · subagents/kb_researcher.md
 └── AGENTS.md · TASK.md · TOOLS.md · CLAUDE.md
@@ -47,7 +47,7 @@ agent1/
 6. **Imports:** sempre `from agent1.x import y`, executando a partir da raiz do repo. A pasta `agent1/mcp/` sombrearia a biblioteca `mcp` se `agent1/` estivesse no `sys.path`.
 7. **Segredos** vêm do `.env` da raiz (`OPENAI_API_KEY`, `AGENT1_API_TOKEN`). Nunca leia nem imprima o `.env`.
 
-## Camada 3: Prompt (`runner.py::SYSTEM_INSTRUCTION`, v5-tp5)
+## Camada 3: Prompt (`runner.py::SYSTEM_INSTRUCTION`, v6-tp5)
 
 Seções, nesta ordem:
 1. PAPEL (não remedia);
@@ -68,7 +68,7 @@ Ao alterar o prompt:
 ```bash
 source .venv/bin/activate                                   # a partir da raiz do repo
 uvicorn agent1.app:app --host 0.0.0.0 --port 8001           # sobe o serviço
-python -m pytest agent1/test_agent1_unit.py -q              # testes offline (42)
+python -m pytest agent1/test_agent1_unit.py -q              # testes offline (54)
 python -m agent1.mcp.server                                 # servidor MCP (stdio)
 python -m agent1.mcp.client_demo --agent                    # prova de integração MCP
 python tests/run_regression.py                              # regressão ponta a ponta via n8n
@@ -92,6 +92,7 @@ python tests/run_regression.py                              # regressão ponta a
 | **Feedback do professor (dez/2026):** `user_message` (prompt v5) | O chatbot mostrava tudo ao colaborador: sessão, confiança, raciocínio, ferramentas |
 | Chunks por seção + manuais KB-201/202 + limiar 0.63 | Cada artigo inteiro era um único embedding; em manuais longos isso perde precisão |
 | Trace por execução (`TraceHooks`, `run_id`, `GET /trace`, `tests/trace.py`) | Não dava para provar qual ferramenta foi usada, com quais argumentos, nem como a saída estruturada foi gerada |
+| **Apresentação final:** ferramenta `get_ticket_status` (prompt v6) + seção Linux no KB-201 | O exemplo de "Suporte de TI" dos slides da disciplina ("Como configurar a VPN no Linux e qual o status do meu chamado #4521?") não era respondido em nenhuma das duas partes |
 | `tool_not_found_behavior=return_error_to_model` | O modelo chamou uma ferramenta inexistente (`__json_output__`) e a triagem abortava (visto no trace `task_dcc59dc50262`) |
 
 Detalhes e evidências: [`relatorios/RELATORIO_TECNICO_TP5.md`](../relatorios/RELATORIO_TECNICO_TP5.md) §1.1.
