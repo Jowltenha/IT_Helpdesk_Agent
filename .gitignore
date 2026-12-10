@@ -16,7 +16,7 @@ wheels/
 .env.*
 !.env.example
 
-# Configurações locais de MCP (contêm API keys e tokens do Obsidian / n8n)
+# Configurações locais de MCP (contêm API keys e tokens)
 .mcp.json
 mcp_config.json
 
@@ -32,7 +32,7 @@ mcp_config.json
 # Logs de auditoria gerados pelos hooks e pelos testes
 *.log
 
-# Scripts pessoais com caminhos da máquina local (vault do Obsidian)
+# Scripts pessoais com caminhos da máquina local
 export_to_obsidian.sh
 
 # Arquivos criados por engano com caminho do Windows no nome (ex.: "C:\Users\...")

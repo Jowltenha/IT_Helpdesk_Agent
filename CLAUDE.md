@@ -2,9 +2,8 @@
 
 ## ⚠️ Regras obrigatórias para relatórios e entregas
 
-- **SEMPRE** coloque o link do repositório GitHub no **topo** de qualquer relatório, roteiro ou documento de entrega gerado (arquivos em `relatorios/`, README, notas para o Obsidian etc.):
+- **SEMPRE** coloque o link do repositório GitHub no **topo** de qualquer relatório, roteiro ou documento de entrega gerado (arquivos em `relatorios/`, README etc.):
   `> 🔗 **Repositório GitHub:** https://github.com/Jowltenha/IT_Helpdesk_Agent`
-  - Em arquivos com frontmatter YAML (notas do Obsidian), coloque o link logo **após** o bloco `---` final, para não quebrar o frontmatter.
 - Roteiros pessoais de gravação de vídeo (`relatorios/ROTEIRO_VIDEO_*.md`) são material de apoio e ficam no `.gitignore`.
 - O n8n roda em Docker (`n8n-dev`): de dentro dele, os agentes são acessados por `http://local:8001` / `http://local:8002` (e não por `localhost`).
 
@@ -78,7 +77,7 @@ Este repositório contém o **Agente Inteligente de Triagem de Suporte de TI Ní
   - `prompts_chained_doc.md`: Documentação das 4 etapas de decomposição.
 - `evaluation/`: Benchmark automatizado A/B e registro do ciclo Prompt-Response-Reflect-Revise.
 - `spec/`: Especificação técnica original do TP1 e atualizada do TP2.
-- `relatorios/`: Relatórios técnicos de cada TP (`RELATORIO_TECNICO*.md`) e notas para o Obsidian.
+- `relatorios/`: Relatórios técnicos de cada TP (`RELATORIO_TECNICO*.md`).
 - `prints/`: Capturas de tela usadas nos relatórios.
 
 ---
