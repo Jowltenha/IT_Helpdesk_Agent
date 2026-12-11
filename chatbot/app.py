@@ -419,6 +419,7 @@ def panel_actions():
         cl.Action(name="hook_tests", label="Testar hooks de segurança", icon="shield", payload={}),
         cl.Action(name="mcp_check", label="Testar servidor MCP", icon="plug", payload={}),
         cl.Action(name="recent_alerts", label="Ver alertas de falha (Error Workflow)", icon="siren", payload={}),
+        cl.Action(name="clear_chat", label="Limpar conversa", icon="trash-2", payload={}),
     ]
 
 
@@ -459,6 +460,13 @@ if HAS_CHAINLIT:
             "*Ex.: \"Não consigo acessar a folha de pagamento, erro 403. maria.souza@empresa.com\"*"
         )
         await cl.Message(content=welcome_message, actions=panel_actions()).send()
+
+    @cl.action_callback("clear_chat")
+    async def on_clear_chat(action: cl.Action):
+        """Apaga as mensagens da tela e começa uma sessão nova (memória do Agente 1 zerada)."""
+        for msg in list(cl.chat_context.get()):
+            await msg.remove()
+        await on_chat_start()
 
     @cl.action_callback("check_services")
     async def on_check_services(action: cl.Action):
